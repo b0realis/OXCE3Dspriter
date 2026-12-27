@@ -1,61 +1,54 @@
 # OXCE3Dspriter
 
-A small C++ sprite editor inside [OXCE3D](https://github.com/b0realis/OXCE3D). Compare a unit's original isometric drawing with its first-person artwork, follow a walk cycle and fix individual pixels without leaving the game.
+A standalone, indexed-colour sprite editor for OpenXcom Extended and OpenXcom3D. Step through a Sentinel’s walk, watch a rifle round leave the muzzle, or find the frame where a falling unit loses a limb. Pause, paint a pixel and play the sequence again.
 
-![The Sentinel autocannon facing and its eight directions in OXCE3Dspriter](docs/spriter.png)
+**[Download the latest release](https://github.com/b0realis/OXCE3Dspriter/releases/latest)** · [Artist’s guide](docs/guide.md) · [Build from source](docs/build.md)
 
-Open **Options → 3D VIEW → Advanced → OXCE3Dspriter**. Try searching for `SENTINEL_AUTOCANNON` under **FPS art**. Row 519 is the standing pose. The next four rows make up the stride, each held for two ticks.
+![A ROSIGMA Sentinel on the eye-level preview stage, with the walk cycle selected and the campaign palette on the right](docs/spriter.png)
 
-| Tab | What you can inspect |
+*ROSIGMA · A Sentinel in FPS view, on the second tick of its walk.*
+
+## First launch
+
+Unpack the complete archive. You need your own UFO or Terror From the Deep game data. For an existing installation, see [using your mod profile](docs/guide.md#using-your-mod-profile).
+
+| Platform | Start here |
 | --- | --- |
-| **FPS art** | All 549 atlas rows, including bodies, turrets and animation layers. Each row has eight 64 × 32 views. Wider windows show a clickable strip of facings. |
-| **Units** | The units and armour in the current mod stack. Switch between FPS and ISO, rotate the unit, or play its walk cycle. The status line distinguishes dedicated art from the regular UnitSprite renderer. |
-| **Frames** | The original pieces that the game assembles. Select a frame and open **Info** for its dimensions, palette and source path, including paths inside ZIP archives. |
+| Linux x86-64 | Place the original `UFO` or `TFTD` folder in `user/` and run `./spriter.sh`. |
+| Windows x64 | Place the original game folder in `user\` and double-click `spriter.bat`. |
+| macOS, Apple silicon and Intel | Open `OXCE3Dspriter.app`. The app looks in `~/Library/Application Support/OpenXcom3D/`, then `OpenXcom/`. |
 
-To inspect another mod, enable it in the game's Mods menu first. The viewer builds a preview from the loaded rules. Soldier-only armour uses a stand-in without a campaign soldier's equipment.
+Spriter opens its own window. There is no game-menu entry. The editor reads the chosen campaign’s active mod list. It keeps changes in memory until you export a new indexed PNG.
 
-## Build with OXCE3D
+## A quick tour
 
-This repository contains the editor source and its integration with OXCE3D. It runs inside a source build of the game. You will need Git, Python 3, the engine's build dependencies and your own UFO or TFTD data.
-
-Start in an empty workspace. The following commands prepare a dedicated engine checkout at the [tested revision](https://github.com/b0realis/OXCE3D/commit/33336c0e07f35a4b2135e782c2429c0829dcdf9f).
-
-```sh
-git clone https://github.com/b0realis/OXCE3Dspriter.git
-git clone https://github.com/b0realis/OXCE3D.git OXCE3D-editor
-git -C OXCE3D-editor switch --detach 33336c0e07f35a4b2135e782c2429c0829dcdf9f
-python3 OXCE3Dspriter/integrate.py --check OXCE3D-editor
-python3 OXCE3Dspriter/integrate.py OXCE3D-editor
-cd OXCE3D-editor
-```
-
-On Windows use `py -3` in place of `python3`. Follow [BUILDING.md](https://github.com/b0realis/OXCE3D/blob/33336c0e07f35a4b2135e782c2429c0829dcdf9f/BUILDING.md) in the prepared checkout. Build the **openxcom** target, use the updated `mod/OpenXcom3D` in a separate test profile and enable OpenXcom3D in Mods. An older copy of the mod can leave the menu label or artwork missing.
-
-Integration runs once. It checks the engine revision and working tree, applies the small [engine changes](engine.patch), then copies the [C++ files](src) and [indexed atlas](assets/Turrets.png). The editor needs no extra runtime libraries or network access. The files compiled by CMake are in the prepared engine's `src/FirstPerson` directory.
-
-## Editing
-
-| Control | Action |
+| Tab | What to try |
 | --- | --- |
-| **/**, type, **Enter** | Filter the list by name, sheet or atlas row number |
-| **↑ ↓** or wheel over the list | Select a row |
-| **← →** and **Space** | Turn or step through frames, play or pause |
-| **Page Up / Down** | Jump a page of entries, or ten original frames |
-| Wheel over the picture, middle drag, **Fit** | Zoom, pan, recenter |
-| Left drag, right click, **E** | Paint, pick a colour, erase |
-| **Shift** + click | Replace the clicked index across the current picture with the selected index |
-| **Shift** + arrow | Move pixels by one step. Pixels beyond the edge are clipped |
-| **G**, **Z**, **Y** | Toggle the grid at 4× or higher, undo, redo |
-| **P** or **Shift + P** | Cycle game palettes forward or backward |
+| **FPS art** | Browse all 549 atlas rows and eight facings. Click a thumbnail to examine that direction. |
+| **Units** | Search by unit, armour or sheet. Press **A** to cycle through idle, walk, turn, kneel, aim, fire, death and burning. |
+| **Frames** | See the original pieces of the selected unit’s sheet. **Info** shows the file, dimensions and active palette. |
+| **Effects** | Inspect smoke, fire, explosions, projectiles, impacts, misses, melee and psi effects where defined. |
+| **Sheets** | Explore loaded sprite sets, including mod-specific sequences. Use **B** and **N** to mark a loop. |
+| **Guns** | Select a unit first, then choose a weapon. Step through raising, firing, projectile travel, impact and recovery. |
 
-Click an RGB value to increase it, right-click to decrease it and hold Shift for steps of eight. Right-click **Palette** to restore the current palette. **Reset** restores the selected frame. Changing frames keeps your edits and starts a fresh undo history.
+**Space** plays or pauses. **,** and **.** step through the animation. **V** switches between Pixels, Classic ISO, 3DIso and FPS. **[** and **]** orbit the 3DIso stage. All tabs work in all four views.
 
-**Export** saves the current picture. **Sheet** on the FPS art tab saves the full atlas with all edits made on that tab. Composed unit and original frame edits stay separate. Both commands create new indexed PNGs under `SpriteExports/` in your user folder, with index zero transparent. Export before closing the viewer. Session edits never rewrite installed artwork or saves.
+![The original X-COM soldier walking on a rotated isometric practice floor](docs/iso.png)
 
-## Checks and credits
+*UFO · The armour preview uses the active rules and palette.*
 
-The integration extends the OXCE3D display tests with checks for eight-way crops, isolation of edited pixels, walking phases and gameplay random state. With a Unix Makefiles build, run `python3 tools/ci/check_iso_display.py build` from the engine directory, substituting your build directory as needed.
+![A rifle shot paused in flight with a soldier on the practice range](docs/rifle.png)
 
-Built on OpenXcom, OpenXcom Extended and OpenXcom3D. Thanks to the mod authors and testers who helped us spot awkward poses and missing frames. Original game data and third-party mod packages are supplied by the player.
+*UFO · The rifle preview uses the weapon’s first compatible ammunition. The practice stage illustrates motion without simulating combat.*
 
-[GNU GPL v3 or later](LICENSE)
+## Protect your work
+
+Before the first change, Spriter copies the identifiable original sprite files to `SpriteExports/Backups/` in the selected user folder. **Backup** also works on demand. **Export** writes the displayed frame. **Sheet** writes the full FPS atlas or the current sequence. Existing exports get a new numbered filename. Export before closing.
+
+[Read about editing, backups and preview limits](docs/guide.md#editing-and-recovery). Unit and firing previews are flattened pictures. Use **Frames** or **Sheets** to edit the underlying artwork.
+
+## Credits and licence
+
+Built on OpenXcom, OpenXcom Extended and [OXCE3D](https://github.com/b0realis/OXCE3D). Thank you to the mod authors and players who helped spot missing poses, mismatched weapons and awkward animation. The examples show UFO and ROSIGMA with locally installed data. Original games and third-party mod packages are supplied by the player.
+
+[GNU GPL version 3 or later](LICENSE) · [Release notes](docs/v1.0.0.md)

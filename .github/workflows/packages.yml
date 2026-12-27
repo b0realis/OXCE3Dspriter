@@ -1,0 +1,93 @@
+name: Standalone packages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Build ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux
+            tools: portable
+            build: build
+            ext: tar.gz
+          - target: windows
+            tools: windows
+            build: build-win64
+            ext: zip
+    steps:
+      - name: Toolchain
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cmake git curl ca-certificates \
+            python3 pkg-config file xz-utils zip libx11-dev libxext-dev libxcursor-dev libxfixes-dev libxi-dev libxrandr-dev libxss-dev \
+            libasound2-dev libudev-dev libsamplerate0-dev libgl-dev libgles-dev libglu1-mesa-dev
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 prepare.py
+      - name: Build editor
+        working-directory: build/engine
+        run: |
+          sh tools/${{ matrix.tools }}/build_libs.sh
+          sh tools/${{ matrix.tools }}/configure.sh
+          cmake --build ${{ matrix.build }} --parallel 4
+      - run: sh packaging/package.sh ${{ matrix.target }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*.${{ matrix.ext }}
+          if-no-files-found: error
+
+  windows-check:
+    needs: desktop
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+      - name: Launch packaged executable on Windows
+        shell: pwsh
+        run: |
+          Expand-Archive -Path (Get-Item *.zip).FullName -DestinationPath unpack
+          Set-Location (Get-Item unpack/OXCE3Dspriter-*).FullName
+          $env:SDL_STDIO_REDIRECT = '0'
+          $log = Join-Path $env:RUNNER_TEMP 'version.txt'
+          $app = Start-Process -FilePath 'bin/OXCE3Dspriter.exe' -ArgumentList '-version' -RedirectStandardOutput $log -NoNewWindow -Wait -PassThru
+          $version = Get-Content -Raw $log
+          Write-Host $version
+          if ($app.ExitCode -ne 0 -or $version -notmatch 'OXCE3Dspriter 1\.0\.0') { throw 'Startup failed' }
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 prepare.py
+      - name: Build universal editor
+        working-directory: build/engine
+        run: |
+          command -v pkg-config > /dev/null || brew install pkgconf
+          sh tools/macos/build_libs.sh
+          sh tools/macos/configure.sh
+          cmake --build build-macos --parallel "$(sysctl -n hw.ncpu)"
+      - run: sh packaging/package.sh macos
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: dist/*.zip
+          if-no-files-found: error

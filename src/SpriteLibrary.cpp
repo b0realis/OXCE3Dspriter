@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "SpriteLibrary.h"
+#include "../Battlescape/Explosion.h"
+#include "../Mod/RuleDamageType.h"
+#include "../Savegame/BattleItem.h"
+#include <cmath>
 #include "FirstPersonSpriteHits.h"
 #include "../Battlescape/UnitSprite.h"
 #include "../Engine/FileMap.h"
@@ -68,12 +72,15 @@ std::string source(Mod *mod, const std::string &sheet, const SurfaceSet *set, in
 			}
 		}
 	}
-	return path(file);
+	if (!FileMap::fileExists(file))
+		for (const char *dir : {"UFOGRAPH/", "GEOGRAPH/", "TERRAIN/"})
+			if (FileMap::fileExists(dir + sheet)) return dir + sheet;
+	return file;
 }
 
 Picture copy(const Surface &s, int x, int y, int w, int h, int count)
 {
-	Picture picture{w, h, count, {}, {}, {}};
+	Picture picture{w, h, count, {}, {}, {}, 1, {}};
 	picture.pixels.resize(size_t(w) * h);
 	for (int line = 0; line < h; ++line)
 		std::copy_n(s.getRaw(x, y + line), w, picture.pixels.data() + line * w);
@@ -125,7 +132,7 @@ Library::Library(Mod *mod, Language *lang) : _mod(mod), _atlas(FirstPerson::turr
 	std::set<const Armor *> listed;
 	auto add = [&](const std::string &name, const Unit *unit, const Armor *armor) {
 		if (!armor || armor->getSpriteSheet().empty()) return;
-		_units.push_back({name, name + " " + armor->getType() + " " + armor->getSpriteSheet(), unit, armor, armor->allowsMoving()});
+		_units.push_back({name, name + " " + armor->getType() + " " + armor->getSpriteSheet(), unit, armor, armor->getSpriteSheet()});
 		listed.insert(armor);
 	};
 	for (const auto &[id, unit] : mod->getUnitsByType())
@@ -135,6 +142,7 @@ Library::Library(Mod *mod, Language *lang) : _mod(mod), _atlas(FirstPerson::turr
 		auto *armor = mod->getArmor(id);
 		if (!listed.count(armor)) add(id, nullptr, armor);
 	}
+	effects();
 }
 
 Library::~Library() = default;
@@ -144,22 +152,109 @@ Picture Library::atlas() const
 	return _rows.empty() ? Picture{} : copy(*_atlas, 0, 0, 512, _atlas->getHeight(), 8);
 }
 
-Picture Library::read(View view, int row, int frame, int phase, bool fps)
+const std::vector<Entry> &Library::entries(View view) const
+{
+	switch (view)
+	{
+	case View::Atlas: return _rows;
+	case View::Effects: return _effects;
+	case View::Sheets: return _sheets;
+	case View::Guns: return _guns;
+	default: return _units;
+	}
+}
+
+namespace
+{
+struct Impact
+{
+	std::string sheet;
+	int start, length;
+};
+
+Impact impact(const RuleItem *item)
+{
+	const bool big = item->getDamageType() && !item->getDamageType()->isDirect();
+	int length = item->getHitAnimationFrames();
+	return {big ? "X1.PCK" : "SMOKE.PCK", item->getHitAnimation(),
+		length > 0 ? length : big ? Explosion::EXPLODE_FRAMES : Explosion::BULLET_FRAMES};
+}
+
+const RuleItem *ammunition(const RuleItem *gun)
+{
+	const auto &ammo = *gun->getCompatibleAmmoForSlot(0);
+	return ammo.empty() || !ammo.front() ? gun : ammo.front();
+}
+}
+
+void Library::effects()
+{
+	// Lazy packs may have no SurfaceSet until first requested.
+	std::set<std::string> names;
+	for (const auto &[id, set] : _mod->getSpriteSets()) if (set && set->getTotalFrames()) names.insert(id);
+	for (const auto &[name, packs] : _mod->getExtraSprites())
+		for (auto *pack : packs) if (!pack->getSingleImage()) names.insert(name);
+	for (const auto &name : names) _sheets.push_back({name, name, nullptr, nullptr, name});
+
+	auto clip = [&](std::string title, const std::string &sheet, int start, int count) {
+		if (start < 0 || !names.count(sheet)) return;
+		// Land and water packs have independent offsets and can be sparse.
+		// Don't manufacture a twin clip in a set that has no matching art.
+		auto *set = _mod->getSurfaceSet(sheet, false);
+		if (!set || start >= int(set->getTotalFrames())) return;
+		count = std::min(count, int(set->getTotalFrames())-start);
+		while (count && !set->getFrame(start)) { ++start; --count; }
+		if (!count) return;
+		_effects.push_back({title, title + " " + sheet, nullptr, nullptr, sheet, start, count});
+	};
+	clip("Ground fire", "SMOKE.PCK", 0, 4);
+	clip("Unit on fire", "SMOKE.PCK", 4, 4);
+	clip("Smoke", "SMOKE.PCK", Mod::SMOKE_OFFSET, 4);
+	clip("Underwater smoke", "SMOKE.PCK", Mod::UNDERWATER_SMOKE_OFFSET, 4);
+	clip("Explosion", "X1.PCK", 0, Explosion::EXPLODE_FRAMES);
+	for (const auto &id : _mod->getItemsList())
+	{
+		auto *item = _mod->getItem(id, false);
+		if (!item) continue;
+		auto type = item->getBattleType();
+		if (type == BT_FIREARM || type == BT_MELEE)
+			_guns.push_back({id, id, nullptr, nullptr, "HANDOB.PCK", 0, 0, item});
+		if (type == BT_NONE || type == BT_CORPSE) continue;
+		auto hit = impact(item);
+		clip("Impact " + id, hit.sheet, hit.start, hit.length);
+		clip("Miss " + id, hit.sheet, item->getHitMissAnimation(), item->getHitMissAnimationFrames() > 0 ?
+			item->getHitMissAnimationFrames() : hit.length);
+		auto strike = [&](const char *name, int first, int frames) {
+			clip(name + id, "HIT.PCK", first, frames > 0 ? frames : Explosion::HIT_FRAMES);
+		};
+		strike("Melee ", item->getMeleeAnimation(), item->getMeleeAnimationFrames());
+		strike("Melee miss ", item->getMeleeMissAnimation(), item->getMeleeMissAnimationFrames());
+		strike("Psi ", item->getPsiAnimation(), item->getPsiAnimationFrames());
+		strike("Psi miss ", item->getPsiMissAnimation(), item->getPsiMissAnimationFrames());
+		clip("Projectile " + id, "Projectiles", item->getBulletSprite(), 35);
+		clip("Underwater " + id, "UnderwaterProjectiles", item->getBulletSprite(), 35);
+	}
+}
+
+Picture Library::read(View view, int row, int frame, int phase, Selection selected)
 {
 	if (row < 0 || row >= (int)entries(view).size()) return {};
 	const auto &rules = _mod->getFirstPerson();
 	if (view == View::Atlas)
 	{
 		auto p = copy(*_atlas, (frame % 8) * 64, row * 32, 64, 32, 8);
-		p.source = path(rules.turretAtlas().file);
+		p.files = {rules.turretAtlas().file};
+		p.source = path(p.files.front());
 		p.details = "Atlas 512 x " + to_string(_atlas->getHeight()) + "   Cell " + to_string(frame % 8 * 64) + ", " + to_string(row * 32);
 		return p;
 	}
 
 	PreserveRandom guard;
-	const auto &entry = _units[row];
+	if (view == View::Guns) { selected.gun = row; selected.pose = Pose::Fire; }
+	if (view == View::Guns && _units.empty()) return {};
+	const Entry &entry = view == View::Guns ? _units.at(selected.model) : entries(view)[row];
 	const Armor *armor = entry.armor;
-	const auto &sheet = armor->getSpriteSheet();
+	const auto &sheet = entry.sheet;
 	auto *set = _mod->getSurfaceSet(sheet, false);
 	Picture p;
 	p.source = sheet;
@@ -168,37 +263,66 @@ Picture Library::read(View view, int row, int frame, int phase, bool fps)
 		p.details = "No frames in " + sheet;
 		return p;
 	}
-	if (view == View::Frames)
+	if (!actorView(view))
 	{
-		int count = (int)set->getTotalFrames();
-		frame %= count;
-		if (auto *s = set->getFrame(frame))
-			p = copy(*s, 0, 0, s->getWidth(), s->getHeight(), count);
-		p.count = count; // Empty slots are legal in sparse mod packs.
-		p.source = source(_mod, sheet, set, frame);
-		p.details = sheet + "   " + to_string(count) + " frames";
+		int count = int(set->getTotalFrames()) - entry.first;
+		if (entry.length) count = std::min(count, entry.length);
+		if (count <= 0) { p.details = "Missing sequence in " + sheet; return p; }
+		int index = entry.first + frame % count;
+		if (auto *s = set->getFrame(index)) p = copy(*s, 0, 0, s->getWidth(), s->getHeight(), count);
+		p.count = count;
+		p.files = {source(_mod, sheet, set, index)};
+		p.source = path(p.files.front());
+		p.details = sheet + "   Frame " + to_string(index) + "   " + to_string(count) + " frames";
 		return p;
 	}
 
-	// Soldier-only armour has no Unit rule. Borrow a stat block for the
-	// mannequin, never its weapon or a soldier from the player's campaign.
 	const int size = armor->getSize();
-	if (!entry.movable) phase = 0;
 	if (_mod->getUnitsByType().empty() || size < 1 || size > 2) return p;
 	StatAdjustment difficulty{};
 	const Unit *rule = entry.unit ? entry.unit : _mod->getUnitsByType().begin()->second;
 	BattleUnit actor(_mod, rule, FACTION_HOSTILE, 81000, nullptr, armor, &difficulty, 0, nullptr);
-	actor.setDirection(frame % 8);
+	const auto pose = selected.pose;
+	const RuleItem *gun = selected.gun >= 0 ? _guns.at(selected.gun).gun : nullptr;
+	auto *ammo = gun ? ammunition(gun) : nullptr;
+	auto hit = ammo ? impact(ammo) : Impact{"", -1, 0};
+	if (gun && gun->getBattleType() == BT_MELEE)
+		hit = {"HIT.PCK", gun->getMeleeAnimation(), gun->getMeleeAnimationFrames() > 0 ? gun->getMeleeAnimationFrames() : Explosion::HIT_FRAMES};
+	const bool fire = pose == Pose::Fire;
+	int steps = 8;
+	if (pose == Pose::Death) steps = std::max(1, armor->getDeathFrames());
+	if (fire) steps = 9 + (hit.start < 0 ? 0 : hit.length);
+	phase %= steps;
+	int direction = (frame + (pose == Pose::Turn ? phase : 0)) % 8;
+	actor.setDirection(direction);
 	if (entry.unit) actor.setTurretType(turret(_mod, entry));
+	std::unique_ptr<BattleItem> held;
+	int itemId = 1;
+	if (gun && pose != Pose::Death)
+	{
+		held = std::make_unique<BattleItem>(gun, &itemId);
+		held->setSlot(_mod->getInventoryRightHand());
+		held->moveToOwner(&actor);
+	}
+	actor.aim(pose == Pose::Aim || (fire && phase >= 1 && phase < steps-1));
+	actor.kneel(pose == Pose::Kneel);
+	if (pose == Pose::Burn) actor.setFire(1);
+	const int walk = pose == Pose::Walk && armor->allowsMoving() ? phase : -1;
 	Surface buffer(64, 64);
 	buffer.clear();
-	bool custom = fps && FirstPerson::drawTurretFrame(_battle.get(), &actor, 0, buffer, phase);
+	const bool hover = actor.getOriginalMovementType() == MT_FLY;
+	const bool custom = selected.fps && pose != Pose::Death &&
+		FirstPerson::drawTurretFrame(_battle.get(), &actor, 0, buffer, hover ? phase : walk + 1);
+	p.files = {custom ? rules.turretAtlas().file : source(_mod, sheet, set, 0)};
+	p.source = path(p.files.front());
+	p.count = 8;
+	p.steps = steps;
+	std::string missing;
 	if (!custom)
 	{
-		UnitSprite sprite(&buffer, _mod, _battle.get(), phase, false, 0, 0);
-		if (phase) sprite.setWalkOverride(phase - 1);
-		// A mod may omit a particular direction or walk phase. Keep the
-		// navigation and file information available for diagnosing that slot.
+		UnitSprite sprite(&buffer, _mod, _battle.get(), phase % 8, false, 0, 0);
+		if (walk >= 0) sprite.setWalkOverride(walk);
+		if (pose == Pose::Death) sprite.setFallOverride(phase);
 		try
 		{
 			for (int part = 0; part < size * size; ++part)
@@ -206,15 +330,67 @@ Picture Library::read(View view, int row, int frame, int phase, bool fps)
 		}
 		catch (const std::exception &error)
 		{
-			p.count = 8;
-			p.details = error.what();
-			p.source = source(_mod, sheet, set, 0);
-			return p;
+			// A broken pose is precisely what an author may be looking for.
+			// Keep its tick and a paintable blank instead of dropping the clip.
+			missing = error.what();
+			buffer.clear();
 		}
 	}
-	p = copy(buffer, 0, 0, 64, 64, 8);
-	p.source = custom ? path(rules.turretAtlas().file) : source(_mod, sheet, set, 0);
-	p.details = (custom ? "FPS  " : "UnitSprite  ") + sheet + "   " + armor->getType() + "   Routine " + to_string(armor->getDrawingRoutine());
+
+	// A firing preview is a short visual sequence, with the selected weapon's
+	// own projectile and impact. No game action, damage or simulation runs.
+	p.width = fire ? 160 : 64;
+	p.height = fire ? 96 : 64;
+	p.pixels.resize(p.width * p.height);
+	auto layer = [&](const Surface &s, int cx, int cy) {
+		for (int y = 0; y < s.getHeight(); ++y)
+			for (int x = 0; x < s.getWidth(); ++x)
+			{
+				int u = cx + x - s.getWidth()/2, v = cy + y - s.getHeight()/2;
+				if (u >= 0 && u < p.width && v >= 0 && v < p.height && s.getPixel(x,y))
+					p.pixels[v*p.width+u] = s.getPixel(x,y);
+			}
+	};
+	int dx = 0, dy = 0;
+	if (fire)
+	{
+		const double angle = (direction - 1) * 0.7853981633974483;
+		dx = int(33 * std::cos(angle));
+		dy = int(14 * std::sin(angle));
+	}
+	int x = p.width/2 - dx, y = p.height/2 - dy;
+	layer(buffer, x, y);
+	p.feetX = x;
+	p.feetY = y + (size == 2 ? (custom ? 15 : 19) : 10);
+	if (gun)
+	{
+		auto effect = [&](const std::string &name, int index, int u, int v) {
+			auto *parts = _mod->getSurfaceSet(name, false);
+			if (!parts || index < 0) return;
+			if (auto *s = parts->getFrame(index))
+			{
+				layer(*s, u, v);
+				p.files.push_back(source(_mod, name, parts, index));
+			}
+		};
+		if (auto *hands = _mod->getSurfaceSet("HANDOB.PCK", false))
+			p.files.push_back(source(_mod, "HANDOB.PCK", hands, gun->getHandSprite()+direction));
+		if (fire && phase >= 2 && phase < 8)
+		{
+			int bullet = ammo->getBulletSprite() >= 0 ? ammo->getBulletSprite() : gun->getBulletSprite();
+			if (bullet >= 0)
+				for (int i = 0; i < 8; ++i)
+				{
+					int t = 8 * phase - i;
+					effect(ammo->isWaterOnly() ? "UnderwaterProjectiles" : "Projectiles", bullet + i,
+						x + dx*t/30, y + dy*t/30 - 2);
+				}
+		}
+		if (fire && phase >= 8 && phase < steps-1) effect(hit.sheet, hit.start+phase-8, x+2*dx, y+2*dy);
+	}
+	p.details = (custom ? "FPS  " : "UnitSprite  ") + sheet + "   " + armor->getType() + "   " + poses[int(pose)];
+	if (!missing.empty()) p.details = missing;
+	if (gun) p.details += "  " + gun->getType() + "  " + ammo->getType();
 	return p;
 }
 }

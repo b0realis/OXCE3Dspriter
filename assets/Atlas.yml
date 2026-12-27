@@ -1,0 +1,396 @@
+firstPerson:
+  # X-Piratez overrides.
+  piratez:
+    turretSprites:
+      - { sheet: RECONDRONE.PCK, size: 1, body: 122, hover: [122, 123, 124, 125] }
+      - { sheet: PILLBOX.PCK, size: 2, body: 156 }
+      # Other units can share the same sheet. Keep this crew and carriage together.
+      - { sheet: SOL_2.PCK, unit: STR_FIELD_GUN_TERRORIST, size: 2, body: 188 }
+      - { sheet: PYRAMID.PCK, size: 2, body: 189 }
+      - { sheet: UAC_SECURITY_DRONE.PCK, size: 1, body: 264, walk: [264, 265] }
+      - { sheet: SCI_8.PCK, size: 1, body: 278, hover: [278, 279] }
+      - { sheet: MASTERMIND.PCK, size: 2, body: 430, walk: [430, 431], mounts: [-1, 432] }
+      - { sheet: HANABU.PCK, size: 2, body: 283, hover: [283, 284, 285, 286] }
+      - { sheet: BOMBARD.PCK, size: 2, body: 287, walk: [287, 288] }
+      - { sheet: DRO_1.PCK, size: 1, body: 390, walk: [390, 391] }
+    # UAC Vaults. Both orientations of the extractor fan.
+    ventFans:
+      - { dataSet: UAC_DECOR_V, records: [65, 66] }
+    units:
+      # Academy Explorer (#393). The blue on the corpse is part of the uniform.
+      - { names: [SECTOID_ARMOR_P9], blood: { color: [208, 32, 24] } }
+      - names: [DOOM_ARMOR_1, DOOM_ARMOR_2, DOOM_ARMOR_3, DOOM_ARMOR_4, DOOM_ARMOR_6, DOOM_ARMOR_8, DOOM_ARMOR_9]
+        blood: { color: [208, 32, 24], bleeds: true }
+      - { names: [DOOM_ARMOR_5], blood: { color: [104, 188, 64], bleeds: true } }
+      - { names: [DOOM_ARMOR_7], blood: { color: [56, 112, 232], bleeds: true } }
+      # The Imp's feet overlap in profile. Fit each shin from its own knee.
+      - { names: [DOOM_ARMOR_4], sculpt: stride }
+  twots:
+    turretSprites:
+      # The World of (Terrifying) Silence. Four wheel phases, five independent mounts.
+      - { sheet: TURTLE.PCK, size: 2, body: 94, walk: [94, 95, 96, 97], mounts: [98, 99, 100, 101, 102] }
+      # DRONE.PCK is a different machine in The X-Com Files and Final Mod Pack.
+      - { sheet: DRONE.PCK, size: 1, body: 134, hover: [134, 135, 136, 137] }
+      - { sheet: S_DRONE.PCK, size: 1, body: 138, hover: [138, 139, 140, 141] }
+      - { sheet: A_DRONE.PCK, size: 1, body: 142, hover: [142, 143, 144, 145] }
+      - { sheet: DRONE2.PCK, size: 1, body: 146, hover: [146, 147, 148, 149, 150, 151, 152, 153] }
+    items:
+      # TWoTS uses custom damage slot 10 for these beams. STR_LASER is a melee tool.
+      - types: [STR_LASER_CARBINE, STR_LASER_PISTOL, STR_LASER_RIFLE, STR_LASER_SMG]
+        laserDamageType: 10
+  enabled: true
+  # Eye-level sprites only. Each row has eight 64x32 frames in OXCE direction
+  # order (3 faces the viewer). Index zero is transparent. The strip spans
+  # rows 16..47 of the 64x64 sprite buffer. Local anchors are (32,24) for
+  # 1x1 units and (32,32) for 2x2 units. Hull and mount use the same origin.
+  # The hover cycle follows battle time, walk follows the movement phase.
+  # Use armor for weapon variants that share a sheet, unit for a single actor.
+  # Unmatched variants keep their own sprites unless the sheet has a default.
+  # Mounts are indexed by turret type. -1 or an unknown type keeps the mod art.
+  turretAtlas: Spriter/Turrets.png
+  turretSprites:
+    # 40k and ROSIGMA Sentinels. Separate planted stance, then four two-tick strides.
+    - { sheet: SENTPD.PCK, size: 2, body: 434, walk: [435, 435, 436, 436, 437, 437, 438, 438] }
+    - { sheet: SENT_HEAVY_PLASMA.PCK, size: 2, body: 439, walk: [440, 440, 441, 441, 442, 442, 443, 443] }
+    - { sheet: CLOSED_SENTINEL_LASCANNON_BS.PCK, size: 2, body: 444, walk: [445, 445, 446, 446, 447, 447, 448, 448] }
+    - { sheet: CLOSED_SENTINEL_MISSILE_BS.PCK, size: 2, body: 449, walk: [450, 450, 451, 451, 452, 452, 453, 453] }
+    - { sheet: SENT.PCK, size: 2, body: 454, walk: [455, 455, 456, 456, 457, 457, 458, 458] }
+    - { sheet: SENTINEL_MISSILE.PCK, size: 2, body: 459, walk: [460, 460, 461, 461, 462, 462, 463, 463] }
+    - { sheet: SENT2C.PCK, size: 2, body: 464, walk: [465, 465, 466, 466, 467, 467, 468, 468] }
+    - { sheet: CHAOSCULT_SENTINEL_LSCbattle.PCK, size: 2, body: 469, walk: [470, 470, 471, 471, 472, 472, 473, 473] }
+    - { sheet: CHAOSCULT_SENTINEL_RKTbattle.PCK, size: 2, body: 474, walk: [475, 475, 476, 476, 477, 477, 478, 478] }
+    - { sheet: ADEPTASSENTINEL_HBOLTER.PCK, size: 2, body: 479, walk: [480, 480, 481, 481, 482, 482, 483, 483] }
+    - { sheet: ADEPTASSENTINEL_MELTALANCE.PCK, size: 2, body: 484, walk: [485, 485, 486, 486, 487, 487, 488, 488] }
+    - { sheet: SENTINELGV.PCK, size: 2, body: 489, walk: [490, 490, 491, 491, 492, 492, 493, 493] }
+    - { sheet: SL_SENT2_BS.PCK, size: 2, body: 494, walk: [495, 495, 496, 496, 497, 497, 498, 498] }
+    - { sheet: SL_SENT_BS.PCK, size: 2, body: 499, walk: [500, 500, 501, 501, 502, 502, 503, 503] }
+    - { sheet: SL_SENT3_BS.PCK, size: 2, body: 504, walk: [505, 505, 506, 506, 507, 507, 508, 508] }
+    - { sheet: SENTINELGV_AUTOCANNON.PCK, size: 2, body: 509, walk: [510, 510, 511, 511, 512, 512, 513, 513] }
+    - { sheet: SENTPD2.PCK, size: 2, body: 514, walk: [515, 515, 516, 516, 517, 517, 518, 518] }
+    - { sheet: SENTINEL_AUTOCANNON.PCK, size: 2, body: 519, walk: [520, 520, 521, 521, 522, 522, 523, 523] }
+    - { sheet: SENTINEL_HEAVY_FLAMER.PCK, size: 2, body: 524, walk: [525, 525, 526, 526, 527, 527, 528, 528] }
+    - { sheet: SENTINEL_MULTIMELTA.PCK, size: 2, body: 529, walk: [530, 530, 531, 531, 532, 532, 533, 533] }
+    - { sheet: SL_HSENT2_ROCKET_BS.PCK, size: 2, body: 534, walk: [535, 535, 536, 536, 537, 537, 538, 538] }
+    - { sheet: SL_HSENT_LASC_BS.PCK, size: 2, body: 539, walk: [540, 540, 541, 541, 542, 542, 543, 543] }
+    - { sheet: SL_HSENT3_MELTA_BS.PCK, size: 2, body: 544, walk: [545, 545, 546, 546, 547, 547, 548, 548] }
+    - { sheet: XTR_5.PCK, size: 2, body: 0 }
+    - { sheet: ATURRET_SMALL.PCK, size: 1, body: 1 }
+    - { sheet: ATURRET_BIG.PCK, size: 2, body: 2 }
+    - { sheet: SHUTTLE_ATURRET.PCK, size: 2, body: 3 }
+    - { sheet: XTURRET.PCK, size: 2, body: 4 }
+    - { sheet: TURRET_MINIGUN.PCK, size: 1, body: 5 }
+    - { sheet: TEC_TURRET.PCK, size: 2, body: 6 }
+    - { sheet: TRUCK_TURRET.PCK, size: 2, body: 7 }
+    - { sheet: TRUCK_TURRET_RED.PCK, size: 2, body: 8 }
+    - { sheet: TIGER_TURRET_PIR.PCK, size: 2, body: 9 }
+    - { sheet: TIGER_TURRET.PCK, size: 2, body: 10 }
+    - { sheet: TURRET_ALLOY.PCK, size: 1, body: 11 }
+    - { sheet: MAR_8.PCK, size: 1, body: 12 }
+    - { sheet: TANKS.PCK, size: 2, body: 13, hover: [14, 63, 64, 65], mounts: [15, 16, 17, 18, 19] }
+    - { sheet: TANK01.PCK, size: 2, body: 20, hover: [21, 66, 67, 68], walk: [20, 69, 70, 71], mounts: [22, 23, 24, 25, 26] }
+    - { sheet: XCARS_NAZ.PCK, size: 2, body: 27, mounts: [-1, -1, -1, -1, -1, 56] }
+    - { sheet: ACAR_BD.PCK, size: 2, body: 28, mounts: [57] }
+    - { sheet: XCARS11.PCK, size: 2, body: 29, mounts: [32, 33, 34, 35, 36, 37, 38, -1, 39, 40, 41, 42, 43] }
+    - { sheet: XCYBS.PCK, size: 2, body: 30, hover: [30, 72, 73, 74], mounts: [-1, 44, 45, -1, -1, -1, -1, -1, -1, -1, -1, -1, 46] }
+    - { sheet: XHOVERTANK.PCK, size: 2, body: 31, hover: [31, 75, 76, 77], mounts: [-1, -1, -1, -1, -1, -1, -1, -1, -1, 47, 48, 49, 50] }
+    - { sheet: XTANKS.PCK, size: 2, body: 51, hover: [53, 78, 79, 80], mounts: [54] }
+    - { sheet: XTANKS_BLACK.PCK, size: 2, body: 52, mounts: [55] }
+    - { sheet: MSDF_TANK.PCK, size: 2, body: 58 }
+    - { sheet: PIR_TANK.PCK, size: 2, body: 59 }
+    - { sheet: PIR_TANK_L.PCK, size: 2, body: 60 }
+    - { sheet: RSSTANKS.PCK, size: 2, body: 61, mounts: [62] }
+    # Fixed cupolas share the hull frame. Only the Stormcloud below turns separately.
+    - { sheet: XTR_6.PCK, size: 2, body: 81 }
+    - { sheet: ARMY_ARMORED_CAR.PCK, size: 2, body: 82 }
+    - { sheet: ARMORED_CAR.PCK, size: 2, body: 83 }
+    - { sheet: MAGMA_MINITANK.PCK, size: 2, body: 84 }
+    - { sheet: AQUAPLASTIC_TANKS.PCK, size: 2, body: 85, walk: [85, 86, 87, 88] }
+    - { sheet: BLACK_LOTUS_TANKS.PCK, size: 2, body: 89, walk: [89, 90, 91, 92], mounts: [93] }
+    # Discs. The sheet called ORANGE actually has a blue hull and orange sparks.
+    - { sheet: CYBER.PCK, size: 2, body: 103, hover: [103, 104, 105, 106] }
+    - { sheet: XCOM_CYBERDISC.PCK, size: 2, body: 107, hover: [107, 108, 109, 110] }
+    - { sheet: XCOM_CYBERDISC_ORANGE.PCK, size: 2, body: 111, hover: [111, 112, 113, 114] }
+    - { sheet: OBLITERATOR.PCK, size: 2, body: 115, hover: [115, 116, 117, 118] }
+    # The X-Com Files. The UAC gun shares all eight views with XTURRET.
+    - { sheet: UAC_TURRET.PCK, size: 2, body: 4 }
+    - { sheet: ALIEN_LASER_TURRET.PCK, size: 2, body: 119 }
+    - { sheet: ALIEN_CYBERWATCH_TURRET.PCK, size: 1, body: 120 }
+    - { sheet: REPTOID_DRAGONFIRE_TURRET.PCK, size: 2, body: 121 }
+    - { sheet: SEEKER_DRONE.PCK, size: 1, body: 122, hover: [122, 123, 124, 125] }
+    - { sheet: XCOM_LARGE_FLYING_DRONE.PCK, size: 2, body: 126, hover: [126, 127, 128, 129] }
+    - { sheet: LARGE_DRONE.PCK, size: 2, body: 130, hover: [130, 131, 132, 133] }
+    # The X-Com Files and Final Mod Pack. Slots 5–7 are propulsion frames.
+    # 8 minigun, 9/10 gauss, 11 rockets, 12/13 flamer, 14/15 mini-rockets, 16 carrier.
+    - { sheet: NEWTANKS.PCK, size: 2, body: 13, hover: [14, 63, 64, 65], mounts: [15, 16, 17, 18, 19, -1, -1, -1, 163, 164, 164, 16, 165, 165, 166, 166, 167] }
+    - { sheet: MIBTANKS.PCK, size: 2, body: 161, mounts: [-1, -1, 162] }
+    # Area 51.
+    - { sheet: ALLOYTANKS.PCK, size: 2, body: 157, mounts: [158, 159, 160] }
+    - { sheet: MINITNKS.PCK, size: 2, body: 13, mounts: [-1, -1, -1, -1, -1, -1, -1, -1, 163] }
+    # UNEXCOM. These vehicles have their guns drawn into the hull.
+    - { sheet: HTURRET.PCK, size: 1, body: 154 }
+    - { sheet: PTURRET.PCK, size: 1, body: 155 }
+    - { sheet: BMD1.PCK, size: 2, body: 168 }
+    - { sheet: BMP.PCK, size: 2, body: 169 }
+    - { sheet: FERRET.PCK, size: 2, body: 170 }
+    - { sheet: LEGIONNAIRE.PCK, size: 2, body: 171 }
+    - { sheet: LEOPARD.PCK, size: 2, body: 172 }
+    - { sheet: PATTON.PCK, size: 2, body: 173 }
+    - { sheet: SALADIN.PCK, size: 2, body: 174 }
+    - { sheet: SHERIDAN.PCK, size: 2, body: 175 }
+    - { sheet: T54.PCK, size: 2, body: 176 }
+    # 40k and ROSIGMA. The wheels follow the stride, the weapon turns separately.
+    - { sheet: GENEBUG.PCK, size: 2, body: 177, walk: [177, 178, 179, 180], mounts: [181] }
+    - { sheet: GSC_ARMORED_CAR_BS.PCK, size: 2, body: 177, walk: [177, 178, 179, 180], mounts: [181] }
+    - { sheet: TAUROS.PCK, size: 2, body: 182, walk: [182, 183, 184, 185], mounts: [186, 187] }
+    # UNEXCOM. Four fixed guns, one at each point of the compass.
+    - { sheet: ARTILLERY.PCK, size: 2, body: 190 }
+    - { sheet: FLOTILLA.PCK, size: 2, body: 191 }
+    # 40k and ROSIGMA. Stationary mounts with their own eye-level facings.
+    - { sheet: EMPLACEMENT.PCK, size: 2, body: 192 }
+    - { sheet: GRYPHONNEIV_TURRET_BS.PCK, size: 2, body: 193 }
+    - { sheet: CHIMERA_HBTURRET_BSCHAOS.PCK, size: 2, body: 194 }
+    - { sheet: SL_CHIMERA_HBTURRET_BS.PCK, size: 2, body: 195 }
+    - { sheet: CHIMERA_TURRET_VL_HB_BS.PCK, size: 2, body: 196 }
+    - { sheet: CHIMERA_FLAMER_TURRET.PCK, size: 2, body: 197 }
+    - { sheet: CHIMERA_FLAMER_TURRETCHAOS.PCK, size: 2, body: 198 }
+    - { sheet: LASCANNON_TURRET.PCK, size: 2, body: 199 }
+    - { sheet: LASCANNON_TURRETCHAOS.PCK, size: 2, body: 200 }
+    - { sheet: SWLASCLOW.PCK, size: 2, body: 201 }
+    - { sheet: SWLASCUP.PCK, size: 2, body: 202 }
+    - { sheet: CHIMERA_COMMAND_TURRET.PCK, size: 2, body: 203 }
+    - { sheet: CHIMERA_COMMAND_TURRETCHAOS.PCK, size: 2, body: 204 }
+    - { sheet: CHIMERASL_COMMAND_TURRET.PCK, size: 2, body: 205 }
+    - { sheet: CHIMERA_TURRET_VL_COMMAND_BS.PCK, size: 2, body: 206 }
+    - { sheet: RB.PCK, size: 2, body: 207 }
+    - { sheet: BTRAZORB.PCK, size: 2, body: 208 }
+    - { sheet: SWRAZORB.PCK, size: 2, body: 209 }
+    - { sheet: WBRAZORB.PCK, size: 2, body: 210 }
+    - { sheet: GENE_TURRET.PCK, size: 2, body: 211 }
+    - { sheet: TAUROX_TURRET.PCK, size: 2, body: 212 }
+    - { sheet: STORMRAVEN.PCK, unit: STR_STORMTURRET, size: 2, body: 213 }
+    - { sheet: STORMRAVENGK.PCK, unit: STR_STORMTURRETGK, size: 2, body: 214 }
+    - { sheet: INCDR.PCK, size: 2, body: 215 }
+    - { sheet: IMPULSORSHIELD.PCK, size: 2, body: 216 }
+    - { sheet: DROPPOD.PCK, unit: STR_DROPPOD, size: 2, body: 217 }
+    - { sheet: MUNI.PCK, size: 2, body: 218 }
+    - { sheet: VINDICATOR.PCK, size: 2, body: 219 }
+    - { sheet: VINDICATOR2.PCK, size: 2, body: 220 }
+    - { sheet: FINALVINDICATOR2.PCK, size: 2, body: 221 }
+    - { sheet: 4X4SURROUND.PCK, unit: STR_4X4_TURRET, size: 2, body: 222 }
+    - { sheet: CHAOSTRUCK_SMALL_TURRET.PCK, size: 1, body: 223 }
+    - { sheet: GVTRUCK_SMALL_TURRET.PCK, size: 1, body: 224 }
+    - { sheet: KRIEGTRUCK_SMALL_TURRET.PCK, size: 1, body: 225 }
+    - { sheet: IMPULSOR_TURRET.PCK, size: 1, body: 226 }
+    - { sheet: IMPULSOR_TURRET_DW.PCK, size: 1, body: 227 }
+    - { sheet: TAUROS_SMALL_TURRET.PCK, size: 1, body: 228 }
+    - { sheet: CHIMERA_TURRET_VL_AC_BS.PCK, size: 2, body: 229 }
+    # Vehicle side mounts. Left and right variants share an eye-level body.
+    # Blank attachment points and invisible support units have no entry.
+    - { sheet: BOLTERSPONSON.PCK, size: 1, body: 230 }
+    - { sheet: FLAMERSPONSON.PCK, size: 1, body: 231 }
+    - { sheet: MULTIMELTASPONSON.PCK, size: 1, body: 232 }
+    - { sheet: BOLTERSPONSONCHAOS.PCK, size: 1, body: 235 }
+    - { sheet: FLAMERSPONSONCHAOS.PCK, size: 1, body: 236 }
+    - { sheet: MULTIMELTASPONSONCHAOS.PCK, size: 1, body: 237 }
+    - { sheet: BOLTERSPONSONCHAOSRHINO.PCK, size: 1, body: 235 }
+    - { sheet: FLAMERSPONSONCHAOSRHINO.PCK, size: 1, body: 236 }
+    - { sheet: MULTIMELTASPONSONCHAOSRHINO.PCK, size: 1, body: 237 }
+    - { sheet: SL_LEMON_RSPONSON_HB_BS.PCK, size: 1, body: 238 }
+    - { sheet: SL_LEMON_RSPONSON_FLAMER_BS.PCK, size: 1, body: 239 }
+    - { sheet: VL_LEMON_RSPONSON_HB_BS.PCK, size: 1, body: 242 }
+    - { sheet: VL_LEMON_RSPONSON_FLAMER_BS.PCK, size: 1, body: 243 }
+    - { sheet: GORGON_HEAVY_STUBBER_LEFT.PCK, size: 1, body: 233 }
+    - { sheet: GORGON_HEAVY_STUBBER_RIGHT.PCK, size: 1, body: 233 }
+    - { sheet: GORGON_HEAVY_FLAMER_FRONT_LEFT.PCK, size: 1, body: 234 }
+    - { sheet: GORGON_HEAVY_FLAMER_FRONT_RIGHT.PCK, size: 1, body: 234 }
+    - { sheet: GORGON_HEAVY_FLAMER_BACK_LEFT.PCK, size: 1, body: 234 }
+    - { sheet: GORGON_HEAVY_FLAMER_BACK_RIGHT.PCK, size: 1, body: 234 }
+    - { sheet: GORGONSL_HEAVY_STUBBER_LEFT.PCK, size: 1, body: 240 }
+    - { sheet: GORGONSL_HEAVY_STUBBER_RIGHT.PCK, size: 1, body: 240 }
+    - { sheet: GORGONSL_HEAVY_FLAMER_FRONT_LEFT.PCK, size: 1, body: 241 }
+    - { sheet: GORGONSL_HEAVY_FLAMER_FRONT_RIGHT.PCK, size: 1, body: 241 }
+    - { sheet: GORGONSL_HEAVY_FLAMER_BACK_LEFT.PCK, size: 1, body: 241 }
+    - { sheet: GORGONSL_HEAVY_FLAMER_BACK_RIGHT.PCK, size: 1, body: 241 }
+    - { sheet: GORGONVL_HEAVY_STUBBER_LEFT.PCK, size: 1, body: 244 }
+    - { sheet: GORGONVL_HEAVY_STUBBER_RIGHT.PCK, size: 1, body: 244 }
+    - { sheet: GORGONVL_HEAVY_FLAMER_FRONT_LEFT.PCK, size: 1, body: 245 }
+    - { sheet: GORGONVL_HEAVY_FLAMER_FRONT_RIGHT.PCK, size: 1, body: 245 }
+    - { sheet: GORGONVL_HEAVY_FLAMER_BACK_LEFT.PCK, size: 1, body: 245 }
+    - { sheet: GORGONVL_HEAVY_FLAMER_BACK_RIGHT.PCK, size: 1, body: 245 }
+    - { sheet: CASSIUM_LEFT1.PCK, size: 1, body: 246 }
+    - { sheet: CCASSIUM_LEFT1.PCK, size: 1, body: 247 }
+    - { sheet: CASSIUM_LEFT2.PCK, size: 1, body: 246 }
+    - { sheet: CCASSIUM_LEFT2.PCK, size: 1, body: 247 }
+    - { sheet: LEFT_CORVUS_ASSC.PCK, size: 1, body: 248 }
+    - { sheet: LEFT_CORVUS_CIV.PCK, size: 1, body: 249 }
+    - { sheet: CASSIUM_RIGHT1.PCK, size: 1, body: 246 }
+    - { sheet: CCASSIUM_RIGHT1.PCK, size: 1, body: 247 }
+    - { sheet: CASSIUM_RIGHT2.PCK, size: 1, body: 246 }
+    - { sheet: CCASSIUM_RIGHT2.PCK, size: 1, body: 247 }
+    - { sheet: RIGHT_CORVUS_ASSC.PCK, size: 1, body: 248 }
+    - { sheet: RIGHT_CORVUS_CIV.PCK, size: 1, body: 249 }
+    - { sheet: DEFILERN.PCK, size: 2, body: 250 }
+    - { sheet: CULTDEFILERN.PCK, size: 2, body: 250 }
+    - { sheet: BTSPONSONN.PCK, size: 2, body: 251 }
+    - { sheet: DEFILERS.PCK, size: 2, body: 250 }
+    - { sheet: CULTDEFILERS.PCK, size: 2, body: 250 }
+    - { sheet: BTSPONSONS.PCK, size: 2, body: 251 }
+    - { sheet: SWLSCSPL.PCK, size: 2, body: 252 }
+    - { sheet: SWLSCSPR.PCK, size: 2, body: 252 }
+    # Sentries, scouts and small drones. The gold drone shares its file name with TWoTS.
+    - { sheet: CAMERA.PCK, armor: STR_CAMERA_ARMOR, size: 1, body: 253 }
+    - { sheet: CAMERA.PCK, armor: CAMERA_ARMOR, size: 1, body: 253 }
+    - { sheet: WIZKID_TURRET.PCK, size: 1, body: 254 }
+    - { sheet: ALIEN_SMALL_PLASMA_TURRET.PCK, size: 1, body: 255 }
+    - { sheet: CYBERWEB_ROBOTURRET.PCK, size: 1, body: 256, walk: [256, 257] }
+    - { sheet: XCOM_ROBOTURRET.PCK, size: 1, body: 258, walk: [258, 259] }
+    - { sheet: XCOM_ROBOTURRET_MINIGUN.PCK, size: 1, body: 260, walk: [260, 261] }
+    - { sheet: XCOM_ROBOTURRET_PLASMA.PCK, size: 1, body: 262, walk: [262, 263] }
+    - { sheet: DRONE_SHOTGUN.PCK, size: 1, body: 264, walk: [264, 265] }
+    - { sheet: DRONE_TASER.PCK, size: 1, body: 266, walk: [266, 267] }
+    - { sheet: ADVANCED_SCOUT_DRONE_SMG.PCK, size: 1, body: 268, walk: [268, 269] }
+    - { sheet: DRONE_LAUNCHER.PCK, size: 1, body: 270, walk: [270, 271] }
+    - { sheet: WIZKID_SCOUT_DRONE_LAUNCHER.PCK, size: 1, body: 272, walk: [272, 273] }
+    - { sheet: MEDICAL_DRONE.PCK, size: 1, body: 274, walk: [274, 275] }
+    - { sheet: DRONE.PCK, armor: STR_ALIEN_DRONE_ARMOR, size: 1, body: 276, hover: [276, 277] }
+    - { sheet: XCOM_FLYING_DRONE.PCK, size: 1, body: 278, hover: [278, 279] }
+    - { sheet: RAZORDISC.PCK, armor: RAZORDISC_ARMOR, size: 1, body: 280, hover: [280, 281] }
+    - { sheet: PROBE_SPRITESHEET.PCK, unit: STR_PROBE_TERRORIST, size: 1, body: 282 }
+    - { sheet: XCOM_BUZZER.PCK, size: 1, body: 426, hover: [426, 427] }
+    - { sheet: SEABOT.PCK, size: 1, body: 428, hover: [428, 429] }
+    # Tracked and flying vehicles.
+    - { sheet: MAGMA_ROBOTANK.PCK, size: 2, body: 289, walk: [289, 290] }
+    - { sheet: MAGMA_CHAINSAWBOT.PCK, size: 2, body: 291 }
+    - { sheet: OUTRUNNER.PCK, size: 2, body: 292, walk: [292, 293] }
+    - { sheet: OUTRUNNER_SHOTGUN.PCK, size: 2, body: 294, walk: [294, 295] }
+    - { sheet: OUTRUNNER_LASER.PCK, size: 2, body: 296, walk: [296, 297] }
+    - { sheet: GUNSHIP.PCK, armor: STR_GUNSHIP_ARMOR_UC, size: 2, body: 298, hover: [298, 299, 300, 301] }
+    - { sheet: XCOM_HOVERTANK_CARRIER.PCK, size: 2, body: 302, hover: [302, 303, 304, 305], mounts: [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 433] }
+    # Warhammer 40,000 and ROSIGMA. Independent turret units.
+    - { sheet: BANEBOLTER.PCK, size: 2, body: 306 }
+    - { sheet: BANELAS.PCK, size: 2, body: 307 }
+    - { sheet: PD2.PCK, size: 2, body: 308 }
+    - { sheet: CHIMERALAS.PCK, size: 2, body: 309 }
+    - { sheet: LEMONRUSS.PCK, size: 2, body: 310 }
+    - { sheet: LEMONRUSSB.PCK, size: 2, body: 311 }
+    - { sheet: PREDTURRET.PCK, size: 2, body: 312 }
+    - { sheet: PREDTURRETBASE.PCK, size: 2, body: 313 }
+    - { sheet: TRAITOR_CHIMERA_TURRET.PCK, size: 2, body: 314 }
+    - { sheet: ELDARTURRET1.PCK, size: 2, body: 315 }
+    - { sheet: ELDARTURRET1P.PCK, size: 2, body: 316 }
+    - { sheet: MONOE.PCK, size: 2, body: 317 }
+    - { sheet: MONOS.PCK, size: 2, body: 317 }
+    - { sheet: MONOW.PCK, size: 2, body: 317 }
+    - { sheet: MONON.PCK, size: 2, body: 317 }
+    - { sheet: ORKTURRET1.PCK, size: 2, body: 318 }
+    - { sheet: ORKTURRET2.PCK, size: 2, body: 319 }
+    - { sheet: RD.PCK, unit: STR_DAMOCLES, size: 2, body: 320 }
+    - { sheet: RDPD.PCK, size: 2, body: 321 }
+    - { sheet: STORMRAVENA.PCK, unit: STR_STORMTURRET_ADEPTAS, size: 2, body: 322 }
+    - { sheet: TARANTULA.PCK, unit: STR_TANK_ROCKET_LAUNCHER, size: 2, body: 323 }
+    - { sheet: TARANTULABOLTER.PCK, size: 2, body: 324 }
+    - { sheet: TARANTULABOLTERA.PCK, size: 2, body: 325 }
+    - { sheet: TARANTULABOLTERI.PCK, size: 2, body: 326 }
+    - { sheet: TAUROS_TURRET.PCK, size: 2, body: 327 }
+    - { sheet: TAUROXPD.PCK, size: 2, body: 328 }
+    - { sheet: THUNDERFIRE.PCK, size: 2, body: 329, walk: [329, 330] }
+    - { sheet: THUNDERFIREDW.PCK, size: 2, body: 331, walk: [331, 332] }
+    - { sheet: THUNDERFIREP.PCK, size: 2, body: 333, walk: [333, 334] }
+    - { sheet: WW.PCK, unit: STR_WHIRLWIND, size: 2, body: 335 }
+    - { sheet: WWPD.PCK, size: 2, body: 336 }
+    - { sheet: CASTIGATORAUTOCANNON_BS.PCK, size: 2, body: 337 }
+    - { sheet: CHIMERON_TURRET_BS.PCK, size: 2, body: 338 }
+    - { sheet: CHIMERON_TURRET_BSCHAOS.PCK, size: 2, body: 339 }
+    - { sheet: GEVCHIMERA_BOLTER_TURRET.PCK, size: 2, body: 340 }
+    - { sheet: SL_CHIMERA_ACTURRET_BS.PCK, size: 2, body: 341 }
+    - { sheet: SL_CHIMERA_MLTURRET_BS.PCK, size: 2, body: 342 }
+    - { sheet: CHIMERA_AC_TURRET.PCK, size: 2, body: 343 }
+    - { sheet: CHIMERA_AC_TURRETCHAOS.PCK, size: 2, body: 344 }
+    - { sheet: CHIMERA_BOLTER_TURRET.PCK, size: 2, body: 345 }
+    - { sheet: CHIMERA_BOLTER_TURRETCHAOS.PCK, size: 2, body: 346 }
+    - { sheet: CHIMERA_MLTURRET_BSCHAOS.PCK, size: 2, body: 347 }
+    - { sheet: CHIMERALASCHAOS.PCK, size: 2, body: 348 }
+    - { sheet: DEVILFISH_TURRET.PCK, size: 2, body: 349 }
+    - { sheet: EXECUTIONER_TURRET.PCK, size: 2, body: 350 }
+    - { sheet: EXECUTIONER_TURRETCHAOS.PCK, size: 2, body: 351 }
+    - { sheet: IMPPREDTURRET.PCK, size: 2, body: 352 }
+    - { sheet: SL_LEMON_BCTURRET_BS.PCK, size: 2, body: 353 }
+    - { sheet: SL_LEMON_PLASMATURRET_BS.PCK, size: 2, body: 354 }
+    - { sheet: VALHALLAN_LEMAN_BCTURRET_BS.PCK, size: 2, body: 355 }
+    - { sheet: VALHALLAN_LEMAN_PLASMATURRET_BS.PCK, size: 2, body: 356 }
+    - { sheet: VALHALLAN_BIG_WHITE_LEMAN_TURRET_BS.PCK, size: 2, body: 357 }
+    - { sheet: LEMONRUSSCHAOS.PCK, size: 2, body: 358 }
+    - { sheet: GREY_SMALL_ORK_TURRET.PCK, size: 2, body: 359 }
+    - { sheet: ORKTURRET2_GIB.PCK, size: 2, body: 360 }
+    - { sheet: PUNISHER_TURRET.PCK, size: 2, body: 361 }
+    - { sheet: PUNISHER_TURRETCHAOS.PCK, size: 2, body: 362 }
+    - { sheet: SLAANESH_CHIMERA_TURRET.PCK, size: 2, body: 363 }
+    - { sheet: SWBATTLECAN.PCK, size: 2, body: 364 }
+    - { sheet: TZEENTCH_CHIMERA_TURRET.PCK, size: 2, body: 365 }
+    # Sponsons, hull guns and small mounts.
+    - { sheet: BANELEFT.PCK, size: 1, body: 366 }
+    - { sheet: BANERIGHT.PCK, size: 1, body: 366 }
+    - { sheet: LTT.PCK, size: 1, body: 367 }
+    - { sheet: RTT.PCK, size: 1, body: 367 }
+    - { sheet: SIDETURRET.PCK, size: 1, body: 368 }
+    - { sheet: CHAOSLTT.PCK, size: 1, body: 369 }
+    - { sheet: CHAOSRTT.PCK, size: 1, body: 369 }
+    - { sheet: IMPSIDETURRET.PCK, size: 1, body: 370 }
+    - { sheet: SWLTT.PCK, size: 1, body: 371 }
+    - { sheet: SWRTT.PCK, size: 1, body: 371 }
+    - { sheet: LEMONF.PCK, size: 1, body: 372 }
+    - { sheet: CHIMERAHULLBOLTER.PCK, size: 1, body: 372 }
+    - { sheet: LEMANHULLBOLTER.PCK, size: 1, body: 372 }
+    - { sheet: GEVCHIMERAHULLGUN.PCK, size: 1, body: 373 }
+    - { sheet: SL_LEMON_HULL_HB_BS.PCK, size: 1, body: 374 }
+    - { sheet: CHIMERA_HULL_VL_HB_BS.PCK, size: 1, body: 375 }
+    - { sheet: CHIMERAHULLBOLTERCHAOS.PCK, size: 1, body: 376 }
+    - { sheet: LEMANHULLBOLTERCHAOS.PCK, size: 1, body: 376 }
+    - { sheet: SL_LEMON_HULL_LASC_BS.PCK, size: 1, body: 377 }
+    - { sheet: VL_LEMON_HULL_HB_BS.PCK, size: 1, body: 378 }
+    - { sheet: VL_LEMON_HULL_LASC_BS.PCK, size: 1, body: 379 }
+    - { sheet: LEMANHULLLAS.PCK, size: 1, body: 380 }
+    - { sheet: LEMANHULLLASCHAOS.PCK, size: 1, body: 381 }
+    - { sheet: TELEPORTARIUM_GRENADE_TURRET.PCK, size: 1, body: 382 }
+    - { sheet: STORMBOLTER_TURRET.PCK, size: 2, body: 383 }
+    - { sheet: VULTURE_CAS_GUN.PCK, size: 1, body: 384 }
+    - { sheet: VULTURE_CAS_ROCKET_POD.PCK, size: 1, body: 385 }
+    - { sheet: TAUDRONEbattle.PCK, size: 1, body: 386, hover: [386, 387] }
+    - { sheet: TAUDRONEbattlePLAYER.PCK, size: 1, body: 388, hover: [388, 389] }
+    # Emplacements and mobile weapon platforms.
+    - { sheet: GUARDTURRET.PCK, unit: STR_GUARD_TURRET, size: 2, body: 392 }
+    - { sheet: GUARD_MOUNTED_HEAVY_LASCANNON.PCK, size: 2, body: 393 }
+    - { sheet: SLAANESH_SONIC_PLATFORM_BS.PCK, size: 2, body: 394 }
+    - { sheet: ELDAR_HWP_SCATTERLASER.SPK, armor: STR_ELDAR_HWP_SCATTERLASER_ARMOR_P, size: 2, body: 395 }
+    - { sheet: ELDAR_HWP_SCATTERLASER.SPK, armor: STR_ELDAR_HWP_SHURIKENCANNON_ARMOR_P, size: 2, body: 396 }
+    - { sheet: ELDAR_HWP_SCATTERLASER.SPK, armor: STR_ELDAR_HWP_AML_ARMOR_P, size: 2, body: 397 }
+    - { sheet: ELDAR_HWP_SCATTERLASER.SPK, armor: STR_ELDAR_HWP_STARCANNON_ARMOR_P, size: 2, body: 398 }
+    - { sheet: ELDAR_HWP_SCATTERLASER.SPK, armor: STR_ELDAR_HWP_BRIGHTLANCE_ARMOR_P, size: 2, body: 399 }
+    # The gun and its crew share a carriage sheet across weapon variants.
+    - { sheet: GUARD_MOUNTED_AUTOCANNON.PCK, armor: STR_GUARD_ARMORS_MOUNTED_LASCANNON_UC, size: 2, body: 400 }
+    - { sheet: GUARD_MOUNTED_AUTOCANNON.PCK, armor: STR_GUARD_ARMORS_MOUNTED_HEAVY_BOLTER_AI, size: 2, body: 401 }
+    - { sheet: GUARD_MOUNTED_AUTOCANNON.PCK, armor: STR_GUARD_ARMORS_MOUNTED_HEAVY_BOLTER_UC, size: 2, body: 401 }
+    - { sheet: GUARD_MOUNTED_AUTOCANNON.PCK, armor: STR_GUARD_ARMORS_MOUNTED_AUTOCANNON_UC, size: 2, body: 402 }
+    - { sheet: GUARD_KRIEG_MOUNTED_AUTOCANNON.PCK, armor: STR_GUARD_KRIEG_ARMORS_MOUNTED_LASCANNON_UC, size: 2, body: 403 }
+    - { sheet: GUARD_KRIEG_MOUNTED_AUTOCANNON.PCK, armor: STR_GUARD_KRIEG_ARMORS_MOUNTED_HEAVY_BOLTER_UC, size: 2, body: 404 }
+    - { sheet: GUARD_KRIEG_MOUNTED_AUTOCANNON.PCK, armor: STR_GUARD_KRIEG_ARMORS_MOUNTED_AUTOCANNON_UC, size: 2, body: 405 }
+    - { sheet: GUARD_KRIEG_MOUNTED_AUTOCANNON.PCK, armor: STR_GUARD_KRIEG_ARMORS_MOUNTED_MORTAR_UC, size: 2, body: 406 }
+    - { sheet: SL_MOUNTED_GUNS_BS.PCK, armor: STR_STEELLEGION_ARMORS_MOUNTED_LASCANNON_UC, size: 2, body: 407 }
+    - { sheet: SL_MOUNTED_GUNS_BS.PCK, armor: STR_STEELLEGION_ARMORS_MOUNTED_HEAVY_BOLTER_UC, size: 2, body: 408 }
+    - { sheet: SL_MOUNTED_GUNS_BS.PCK, armor: STR_STEELLEGION_ARMORS_MOUNTED_AUTOCANNON_UC, size: 2, body: 409 }
+    - { sheet: IRON_GUARD_MOUNTED.PCK, armor: STR_IRON_GUARD_ARMOR_MOUNTED_LASCANNON, size: 2, body: 410 }
+    - { sheet: IRON_GUARD_MOUNTED.PCK, armor: STR_IRON_GUARD_ARMOR_MOUNTED_AUTOCANNON, size: 2, body: 411 }
+    - { sheet: GSC_CAPTURED_GUN.PCK, armor: GSC_HB_ARMOR, size: 2, body: 412 }
+    - { sheet: GSC_CAPTURED_GUN.PCK, armor: GSC_AUTOCANNON_ARMOR, size: 2, body: 413 }
+    - { sheet: CGUARD_MOUNTED_BS.PCK, armor: STR_KHORNE_MOUNTED_LASCANNON_PLAYER, size: 2, body: 414 }
+    - { sheet: CGUARD_MOUNTED_BS.PCK, armor: STR_KHORNE_MOUNTED_BOLTER_PLAYER, size: 2, body: 415 }
+    - { sheet: CGUARD_MOUNTED_BS.PCK, armor: STR_KHORNE_MOUNTED_AUTOCANNON_PLAYER, size: 2, body: 416 }
+    - { sheet: CGUARD_MOUNTED_BS.PCK, armor: STR_NURGLE_MOUNTED_LASCANNON_PLAYER, size: 2, body: 417 }
+    - { sheet: CGUARD_MOUNTED_BS.PCK, armor: STR_NURGLE_MOUNTED_BOLTER_PLAYER, size: 2, body: 418 }
+    - { sheet: CGUARD_MOUNTED_BS.PCK, armor: STR_NURGLE_MOUNTED_AUTOCANNON_PLAYER, size: 2, body: 419 }
+    - { sheet: CGUARD_MOUNTED_BS.PCK, armor: STR_SLAANESH_MOUNTED_LASCANNON_PLAYER, size: 2, body: 420 }
+    - { sheet: CGUARD_MOUNTED_BS.PCK, armor: STR_SLAANESH_MOUNTED_BOLTER_PLAYER, size: 2, body: 421 }
+    - { sheet: CGUARD_MOUNTED_BS.PCK, armor: STR_SLAANESH_MOUNTED_AUTOCANNON_PLAYER, size: 2, body: 422 }
+    - { sheet: CGUARD_MOUNTED_BS.PCK, armor: STR_TZEENTCH_MOUNTED_LASCANNON_PLAYER, size: 2, body: 423 }
+    - { sheet: CGUARD_MOUNTED_BS.PCK, armor: STR_TZEENTCH_MOUNTED_BOLTER_PLAYER, size: 2, body: 424 }
+    - { sheet: CGUARD_MOUNTED_BS.PCK, armor: STR_TZEENTCH_MOUNTED_AUTOCANNON_PLAYER, size: 2, body: 425 }

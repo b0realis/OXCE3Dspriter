@@ -9,7 +9,7 @@
 #include "../Engine/State.h"
 #include "../Engine/Unicode.h"
 #include "../Mod/Mod.h"
-#include "../lodepng.h"
+#include "SpriteStage.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -24,52 +24,14 @@ namespace
 using namespace SpriteStudio;
 using std::to_string;
 using Pixels = std::vector<Uint8>;
-using Key = std::tuple<View, int, int, int, bool>; // source, row, direction/frame, step, FPS
-using Colors = std::array<SDL_Color, 256>;
-
-struct Rect
-{
-	int x, y, w, h;
-	bool contains(int a, int b) const { return a >= x && b >= y && a < x + w && b < y + h; }
-};
-
-enum Tool { Atlas, Units, Frames, Info, Export, Sheet, Close, Prev, Next, Pose, Play, Mode,
-	PaletteNext, Red, Green, Blue, Erase, Undo, Reset, Smaller, Fit, Bigger, Search, Grid };
+using Key = std::tuple<View, int, int, int, Pose, int, bool>;
+enum Tool { Atlas, Units, Frames, Effects, Sheets, Guns, Info, Export, Sheet, Backup, Close, Prev, Next, CyclePose, Play,
+	PixelMode, Classic, Iso3D, FPS, Rotate, StepBack, StepNext, PaletteNext, Red, Green, Blue, Erase, Undo, Reset, Smaller, Fit, Bigger, Search, Grid };
 
 std::string upper(std::string text)
 {
 	for (char &c : text) if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
 	return text;
-}
-
-// Keep the index even when two palette entries have identical RGB values.
-// Only index zero is transparent. The destination never comes from mod data.
-std::string savePng(const Picture &p, const Colors &colors, std::string name)
-{
-	if (p.pixels.empty()) return "Empty frame";
-	lodepng::State state;
-	state.encoder.auto_convert = 0;
-	for (auto *format : {&state.info_png.color, &state.info_raw})
-	{
-		format->colortype = LCT_PALETTE;
-		format->bitdepth = 8;
-		for (int i = 0; i < 256; ++i)
-		{
-			const auto &c = colors[i];
-			if (lodepng_palette_add(format, c.r, c.g, c.b, i ? 255 : 0)) return "Palette error";
-		}
-	}
-	Pixels png;
-	if (lodepng::encode(png, p.pixels.data(), p.width, p.height, state)) return "PNG error";
-	const std::string dir = Options::getUserFolder() + "SpriteExports/";
-	if (!CrossPlatform::folderExists(dir) && !CrossPlatform::createFolder(dir)) return "Cannot create SpriteExports";
-	for (int i = 0; i < 10000; ++i)
-	{
-		std::string file = name + (i ? "-" + to_string(i) : "") + ".png";
-		if (!CrossPlatform::fileExists(dir + file))
-			return CrossPlatform::writeFile(dir + file, png) ? "Saved  SpriteExports/" + file : "Write failed";
-	}
-	return "Export folder full";
 }
 
 class SpriteViewer final : public State
@@ -84,7 +46,11 @@ class SpriteViewer final : public State
 	std::vector<Button> _buttons;
 	std::vector<int> _matches;
 	int _index = 0, _first = 0, _frame = 3, _phase = 0;
-	bool _fps = true, _play = false, _info = false, _find = false, _grid = false;
+	Selection _selection;
+	Scene _scene = Scene::Pixels;
+	Backups _backups;
+	int _angle = 0, _start = 0, _end = -1;
+	bool _play = false, _info = false, _find = false, _grid = false;
 	Uint32 _nextTick = 0;
 	std::string _filter, _message;
 	std::vector<std::string> _palettes;
@@ -103,8 +69,17 @@ class SpriteViewer final : public State
 	std::map<Key, Pixels> _edits;
 	std::vector<Pixels> _undo, _redo;
 	int row() const { return _matches.empty() ? -1 : _matches[_index]; }
-	bool walks() const { return _view == View::Unit && row() >= 0 && _library.entries(_view)[row()].movable; }
-	Key key() const { return {_view, row(), _frame, _phase, _view == View::Unit && _fps}; }
+	bool raw() const { return _view != View::Atlas && !actorView(_view); }
+	int facing() const { return raw() ? _frame : (_frame + (_scene == Scene::Iso3D ? _angle : 0)) % 8; }
+	Key keyFor(int frame, int step) const
+	{
+		if (!actorView(_view)) return {_view, row(), frame, 0, Pose::Idle, -1, false};
+		return {_view, _selection.model, frame, step, _view == View::Guns ? Pose::Fire : _selection.pose,
+			_selection.gun, _selection.fps};
+	}
+	Key key() const { return keyFor(facing(), _phase); }
+	void advance(int delta);
+	bool protect();
 	void load();
 	void filter();
 	void select(int index);
@@ -114,7 +89,7 @@ class SpriteViewer final : public State
 	void drawStrip();
 	void command(Tool tool, int delta = 1);
 	void exportPng(bool all);
-	void remember();
+	bool remember();
 	void storeEdit();
 	void undo(bool redo);
 	void shift(int dx, int dy);
@@ -135,7 +110,7 @@ SpriteViewer::SpriteViewer() :
 	_library(_game->getMod(), _game->getLanguage()), _font(_game->getMod()->getFont("FONT_SMALL")),
 	_w(Options::baseXResolution), _h(Options::baseYResolution), _rail(std::min(190, _w / 4)),
 	_swatch(std::clamp(std::min(_w / 80, (_h - 126) / 16), 4, 10)), _right(_w - 16 * _swatch - 6),
-	_lines((_h - 64) / 10), _canvas{_rail + 3, 29, _right - _rail - 6, _h - 76}
+	_lines((_h - 64) / 10), _canvas{_rail + 3, 44, _right - _rail - 6, _h - 91}
 {
 	add(_page = new Surface(_w, _h));
 	for (const auto &[name, pal] : _game->getMod()->getPalettes())
@@ -182,7 +157,7 @@ void SpriteViewer::palette(int delta)
 
 void SpriteViewer::tint(Tool channel, int delta)
 {
-	if (!_ink) return;
+	if (!_ink || !protect()) return;
 	auto &color = _colors[_ink];
 	auto &value = channel == Red ? color.r : channel == Green ? color.g : color.b;
 	if (SDL_GetModState() & KMOD_SHIFT) delta *= 8;
@@ -201,10 +176,11 @@ void SpriteViewer::load()
 	_redo.clear();
 	try
 	{
-		if (!walks()) _phase = 0;
-		_pic = _library.read(_view, row(), _frame, _phase, _fps);
-		if (_pic.pixels.empty() && _view == View::Unit) _play = false;
-		if (_pic.count) _frame %= _pic.count;
+		_selection.fps = _scene == Scene::FPS || _scene == Scene::Pixels;
+		_pic = _library.read(_view, row(), facing(), _phase, _selection);
+		if (!_pic.count) _play = false;
+		else _frame %= _pic.count;
+		_phase %= _pic.steps;
 		_original = _pic.pixels;
 		if (auto it = _edits.find(key()); it != _edits.end()) _pic.pixels = it->second;
 	}
@@ -230,36 +206,82 @@ void SpriteViewer::select(int index)
 {
 	_index = std::clamp(index, 0, std::max(0, (int)_matches.size() - 1));
 	_first = std::clamp(_first, std::max(0, _index - _lines + 1), _index);
-	if (_view == View::Frames) _frame = 0;
+	if (row() >= 0)
+	{
+		if (_view == View::Unit || _view == View::Frames) _selection.model = row();
+		if (_view == View::Guns) _selection.gun = row();
+	}
+	if (raw()) _frame = 0;
+	_start = _zoom = _phase = 0;
+	_end = -1;
 	_dx = _dy = 0;
 	load();
 }
 
 void SpriteViewer::exportPng(bool all)
 {
-	if (all)
+	if (row() < 0 || _pic.pixels.empty()) { _message = "Select a non-empty frame"; return; }
+	std::string name = "sprite-" + to_string(int(_view)) + "-" + to_string(row()) + "-" + to_string(facing());
+	if (!all) { _message = savePng(_pic, _colors, name + "-" + to_string(_phase)); return; }
+	try
 	{
-		Picture atlas = _library.atlas();
-		for (auto &[id, pixels] : _edits)
+		if (_view == View::Atlas)
 		{
-			auto [view, r, f, phase, fps] = id;
-			if (view != View::Atlas) continue;
-			for (int y = 0; y < 32; ++y)
-				std::copy_n(pixels.data() + y * 64, 64, atlas.pixels.data() + (r * 32 + y) * 512 + f * 64);
+			Picture atlas = _library.atlas();
+			for (auto &[id, pixels] : _edits)
+			{
+				auto [view, r, f, phase, pose, gun, fps] = id;
+				if (view != View::Atlas) continue;
+				for (int y = 0; y < 32; ++y)
+					std::copy_n(pixels.data() + y * 64, 64, atlas.pixels.data() + (r * 32 + y) * 512 + f * 64);
+			}
+			_message = savePng(atlas, _colors, "Turrets");
+			return;
 		}
-		_message = savePng(atlas, _colors, "Turrets");
-		return;
+		int first = raw() ? _start : 0;
+		int count = raw() ? (_end >= 0 ? _end + 1 : _pic.count) - first : _pic.steps;
+		int cols = std::min(count, 8);
+		if (count < 1 || count > 32768 || size_t(_pic.width)*_pic.height*count > 32000000)
+		{
+			_message = "Sheet too large. Set a shorter range with B and N.";
+			return;
+		}
+		Picture result;
+		result.width = cols*_pic.width;
+		result.height = ((count+cols-1)/cols)*_pic.height;
+		result.pixels.resize(size_t(result.width)*result.height);
+		for (int i = 0; i < count; ++i)
+		{
+			int f = raw() ? first+i : facing(), t = raw() ? 0 : i;
+			auto cell = _library.read(_view, row(), f, t, _selection);
+			if (cell.pixels.empty()) continue;
+			if (cell.width != _pic.width || cell.height != _pic.height) { _message = "Mixed sizes. Export individual frames."; return; }
+			auto it = _edits.find(keyFor(f, t));
+			auto &pixels = it == _edits.end() ? cell.pixels : it->second;
+			for (int y = 0; y < cell.height; ++y)
+				std::copy_n(pixels.data() + y*cell.width, cell.width, result.pixels.data() +
+					(i/cols*cell.height+y)*result.width + i%cols*cell.width);
+		}
+		_message = savePng(result, _colors, name+"-sheet");
 	}
-	std::string name = _view == View::Atlas ? "atlas" : _view == View::Frames ? "frame" : _fps ? "fps" : "unit";
-	_message = savePng(_pic, _colors, name + "-" + to_string(row()) + "-" + to_string(_frame) + "-" + to_string(_phase));
+	catch (const std::exception &e) { _message = e.what(); }
 }
 
-void SpriteViewer::remember()
+bool SpriteViewer::protect()
+{
+	auto original = _pic;
+	original.pixels = _original;
+	return _backups.protect(original, _colors, _message);
+}
+
+bool SpriteViewer::remember()
 {
 	_play = false;
+	if (!protect()) return false;
 	if (_undo.size() >= 32) _undo.erase(_undo.begin());
 	_undo.push_back(_pic.pixels);
 	_redo.clear();
+	return true;
 }
 
 void SpriteViewer::storeEdit()
@@ -280,8 +302,7 @@ void SpriteViewer::undo(bool redo)
 
 void SpriteViewer::shift(int dx, int dy)
 {
-	if (_pic.pixels.empty()) return;
-	remember();
+	if (_pic.pixels.empty() || !remember()) return;
 	const int w = _pic.width, h = _pic.height;
 	for (int y = 0; y < h; ++y)
 		for (int x = 0; x < w; ++x)
@@ -301,7 +322,7 @@ void SpriteViewer::stroke(int x, int y, bool replace)
 {
 	const int at = pixel(x, y);
 	if (at < 0) return;
-	if (!_painting) remember();
+	if (!_painting && !remember()) return;
 	if (replace)
 	{
 		Uint8 old = _pic.pixels[at];
@@ -385,12 +406,12 @@ void SpriteViewer::drawStrip()
 	int step = cell < 64 ? 2 : 1;
 	for (int dir = 0; dir < 8; ++dir)
 	{
-		if (_stripRow != row()) _strip[dir] = _library.read(View::Atlas, row(), dir, 0, true).pixels;
-		auto edit = _edits.find({View::Atlas, row(), dir, 0, false});
+		if (_stripRow != row()) _strip[dir] = _library.read(View::Atlas, row(), dir, 0).pixels;
+		auto edit = _edits.find(keyFor(dir, 0));
 		const Pixels &pixels = edit == _edits.end() ? _strip[dir] : edit->second;
 		int left = _canvas.x + cell * dir;
 		box({left, y, cell - 1, stripHeight() - 3}, _panel);
-		if (_frame == dir) box({left, y + stripHeight() - 2, cell - 1, 2}, _accent);
+		if (facing() == dir) box({left, y + stripHeight() - 2, cell - 1, 2}, _accent);
 		for (int j = 0; j < 32; j += step)
 			for (int i = 0; i < 64; i += step)
 				if (Uint8 c = pixels[j*64+i]) _page->setPixel(left + (cell - 64 / step) / 2 + i / step, y + 1 + j / step, c);
@@ -407,13 +428,20 @@ void SpriteViewer::drawCanvas()
 	if (_pic.pixels.empty())
 	{
 		std::string reason = row() < 0 ? "No matches" : "Empty frame";
-		if (_view == View::Unit && !_pic.details.empty()) reason = _pic.details;
+		if (!_pic.details.empty()) reason = _pic.details;
 		text(v.x + 5, v.y + 5, v.w - 10, reason, _muted, true);
 		return;
 	}
-	if (!_zoom) _zoom = std::clamp(std::min(v.w / _pic.width, v.h / _pic.height), 1, 48);
+	bool staged = _scene != Scene::Pixels;
+	if (!_zoom) _zoom = std::clamp(std::min(v.w / _pic.width, v.h / (_pic.height + (staged ? 10 : 0))), 1, 48);
 	_x = v.x + (v.w - _pic.width * _zoom) / 2 + _dx;
 	_y = v.y + (v.h - _pic.height * _zoom) / 2 + _dy;
+	if (staged)
+	{
+		int foot = _pic.feetX < 0 ? v.w/2 : _x-v.x + _pic.feetX*_zoom;
+		int ground = _pic.feetY < 0 ? v.h*3/4 : _y-v.y + _pic.feetY*_zoom;
+		drawStage(*_page, v, _scene, _angle, _zoom, foot, std::clamp(ground, v.h/2, v.h-1), _colors);
+	}
 	for (int y = std::max(_y, v.y); y < std::min(_y + _pic.height * _zoom, v.y + v.h); ++y)
 	{
 		auto *line = _page->getRaw(0, y);
@@ -422,6 +450,7 @@ void SpriteViewer::drawCanvas()
 		{
 			int sx = (x - _x) / _zoom;
 			Uint8 color = _pic.pixels[sy * _pic.width + sx];
+			if (staged && !color) continue;
 			if (!color) color = ((sx / 4 + sy / 4) & 1) ? _paper : _panel;
 			if (_grid && _zoom >= 4 && ((x - _x) % _zoom == 0 || (y - _y) % _zoom == 0)) color = _dark;
 			line[x] = color;
@@ -436,10 +465,14 @@ void SpriteViewer::draw()
 	button(2, 2, 37, Atlas, "FPS art", _view == View::Atlas);
 	button(40, 2, 32, Units, "Units", _view == View::Unit);
 	button(73, 2, 37, Frames, "Frames", _view == View::Frames);
-	text(115, 3, _w - 272, "OXCE3Dspriter", _accent);
-	button(_w - 155, 2, 30, Info, "Info", _info);
-	button(_w - 124, 2, 40, Export, "Export");
-	if (_view == View::Atlas) button(_w - 83, 2, 40, Sheet, "Sheet");
+	button(111, 2, 39, Effects, "Effects", _view == View::Effects);
+	button(151, 2, 37, Sheets, "Sheets", _view == View::Sheets);
+	button(189, 2, 33, Guns, "Guns", _view == View::Guns);
+	text(228, 3, _w - 434, "OXCE3Dspriter", _accent);
+	button(_w - 202, 2, 30, Info, "Info", _info);
+	button(_w - 171, 2, 45, Backup, "Backup");
+	button(_w - 125, 2, 41, Export, "Export");
+	button(_w - 83, 2, 40, Sheet, "Sheet");
 	button(_w - 42, 2, 40, Close, _confirm ? "Discard" : "Close");
 	box({2, 15, _w - 4, 1}, _accent);
 
@@ -455,8 +488,9 @@ void SpriteViewer::draw()
 			"Shift+arrows   Move pixels     Wheel   Zoom     Middle   Pan\n"
 			"Z / Y   Undo / redo     G   Grid     P   Palette     E   Erase\n"
 			"RGB   Left +1   Right -1   Shift x8   Right-click Palette to reset\n"
-			"Export   Current frame     Sheet   FPS atlas with edits\n"
-			"Edits stay in this viewer. Enable other mods through Mods.\n"
+			"Export   Current frame     Sheet   Atlas or clip with edits\n"
+			"V   Scene     [ ]   Orbit 3DIso     A   Pose     , .   Step     B N   Clip bounds\n"
+			"Backup   Copy originals     Edits stay here until exported.\n"
 			"Output   " + Options::getUserFolder() + "SpriteExports/", _white, true);
 		return;
 	}
@@ -499,18 +533,27 @@ void SpriteViewer::draw()
 
 	const Rect &v = _canvas;
 	if (row() >= 0) text(v.x, 19, v.w, entries[row()].name, _accent);
+	button(v.x, 30, 36, PixelMode, "Pixels", _scene == Scene::Pixels);
+	button(v.x+37, 30, 43, Classic, "Classic", _scene == Scene::Classic);
+	button(v.x+81, 30, 38, Iso3D, "3DIso", _scene == Scene::Iso3D);
+	button(v.x+120, 30, 29, FPS, "FPS", _scene == Scene::FPS);
+	if (_scene == Scene::Iso3D) button(v.x+150, 30, 42, Rotate, "Orbit " + to_string(_angle));
 	drawCanvas();
 	y = _h - 44;
 	button(v.x, y, 14, Prev, "<");
 	button(v.x + 16, y, 14, Next, ">");
 	button(v.x + 32, y, 29, Play, _play ? "Stop" : "Play", _play);
-	if (_view == View::Unit)
+	bool actor = actorView(_view);
+	if (actor)
 	{
-		button(v.x + 63, y, 32, Mode, _fps ? "FPS" : "ISO", _fps);
-		if (walks()) button(v.x + 97, y, 37, Pose, _phase ? "Step " + to_string(_phase) : "Idle");
+		if (_view == View::Unit) button(v.x + 63, y, 44, CyclePose, poses[int(_selection.pose)]);
+		button(v.x+109, y, 16, StepBack, "-");
+		button(v.x+126, y, 16, StepNext, "+");
+		text(v.x+146, y+1, v.w-146, to_string(_phase+1)+"/"+to_string(_pic.steps), _accent);
 	}
-	std::string frame = _view == View::Frames ? "Frame " : "Dir ";
-	text(v.x, y + 14, v.w, frame + to_string(_frame) + "/" + to_string(std::max(0, _pic.count - 1)) + "   " +
+	else if (raw()) text(v.x+65, y+1, v.w-65, "B " + to_string(_start) + "    N " + to_string(_end < 0 ? _pic.count-1 : _end), _accent);
+	std::string frame = raw() ? "Frame " : "Dir ";
+	text(v.x, y + 14, v.w, frame + to_string(facing()) + "/" + to_string(std::max(0, _pic.count - 1)) + "   " +
 		to_string(_pic.width) + "x" + to_string(_pic.height) + "   " + to_string(_zoom) + "x" + (_edits.count(key()) ? "   *" : ""), _white);
 	box({2, _h - 21, _w - 4, 1}, _panel);
 	text(4, _h - 19, _w - 8, _palettes[_paletteIndex] + "   " + _pic.details, _muted);
@@ -525,15 +568,15 @@ void SpriteViewer::draw()
 void SpriteViewer::command(Tool tool, int delta)
 {
 	_find = tool == Search;
-	if (tool != Play) _play = false;
+	if (tool != Play && (tool < PixelMode || tool > Rotate)) _play = false;
 	if (tool != Close) _confirm = false;
 	if (tool != Info) _info = false;
 	switch (tool)
 	{
-	case Atlas: case Units: case Frames:
+	case Atlas: case Units: case Frames: case Effects: case Sheets: case Guns:
 	{
-		View next = tool == Atlas ? View::Atlas : tool == Units ? View::Unit : View::Frames;
-		bool sameList = next != View::Atlas && _view != View::Atlas;
+		View next = View(tool);
+		bool sameList = (next == View::Unit || next == View::Frames) && (_view == View::Unit || _view == View::Frames);
 		_view = next;
 		_frame = next == View::Frames ? 0 : 3;
 		_phase = _zoom = 0;
@@ -541,6 +584,7 @@ void SpriteViewer::command(Tool tool, int delta)
 		else { _filter.clear(); filter(); }
 		break;
 	}
+	case Backup: protect(); break;
 	case Info: _info = !_info; break;
 	case Export: case Sheet: exportPng(tool == Sheet); break;
 	case Close:
@@ -549,11 +593,31 @@ void SpriteViewer::command(Tool tool, int delta)
 			_message = "Close again to discard session edits. Export first to keep them.";
 			_confirm = true;
 		}
-		else _game->popState();
+		else _game->quit();
 		break;
 	case Play: _play = !_play; _nextTick = SDL_GetTicks(); break;
-	case Pose: _phase = (_phase + 9 + delta) % 9; load(); break;
-	case Mode: _fps = !_fps; load(); break;
+	case CyclePose:
+		if (_view != View::Unit) break;
+		_selection.pose = Pose((int(_selection.pose) + int(Pose::Count) + delta) % int(Pose::Count));
+		if (_selection.pose == Pose::Fire && _selection.gun < 0)
+		{
+			const auto &guns = _library.entries(View::Guns);
+			for (int i = 0; i < (int)guns.size(); ++i)
+				if (guns[i].name == "STR_RIFLE" || guns[i].name == "STR_JET_HARPOON") { _selection.gun = i; break; }
+			if (_selection.gun < 0 && !guns.empty()) _selection.gun = 0;
+		}
+		_phase = _zoom = 0;
+		load();
+		break;
+	case PixelMode: case Classic: case Iso3D: case FPS:
+		_scene = Scene(tool-PixelMode);
+		_zoom = _dx = _dy = 0;
+		load();
+		break;
+	case Rotate:
+		if (_scene == Scene::Iso3D) { _angle = (_angle+8+delta)%8; load(); }
+		break;
+	case StepBack: case StepNext: advance(tool == StepNext ? 1 : -1); break;
 	case Next: case Prev:
 		if (_pic.count)
 		{
@@ -567,9 +631,9 @@ void SpriteViewer::command(Tool tool, int delta)
 	case Grid: _grid = !_grid; break;
 	case Undo: undo(delta < 0); break;
 	case Reset:
-		if (_edits.erase(key()))
+		if (_edits.count(key()) && remember())
 		{
-			remember();
+			_edits.erase(key());
 			_pic.pixels = _original;
 		}
 		break;
@@ -580,19 +644,32 @@ void SpriteViewer::command(Tool tool, int delta)
 	}
 }
 
+void SpriteViewer::advance(int delta)
+{
+	if (!_pic.count) return;
+	if (actorView(_view)) _phase = (_phase + _pic.steps + delta) % _pic.steps;
+	else
+	{
+		int last = _end < 0 ? _pic.count-1 : _end;
+		_frame += delta;
+		if (_frame > last) _frame = _start;
+		if (_frame < _start) _frame = last;
+	}
+	load();
+}
+
 void SpriteViewer::think()
 {
 	if (!_play || Sint32(SDL_GetTicks() - _nextTick) < 0) return;
-	_nextTick = SDL_GetTicks() + (_view == View::Unit ? 110 : 200);
-	if (walks()) _phase = _phase % 8 + 1;
-	else if (_pic.count) _frame = (_frame + 1) % _pic.count;
-	load();
+	_nextTick = SDL_GetTicks() + (_view == View::Atlas ? 200 : 110);
+	advance(1);
 	draw();
 }
 
 void SpriteViewer::handle(Action *action)
 {
 	auto &e = *action->getDetails();
+	if (e.type == SDL_QUIT) { command(Close); draw(); return; }
 	if (e.type == SDL_MOUSEBUTTONUP)
 	{
 		_panning = _painting = false;
@@ -633,7 +710,7 @@ void SpriteViewer::handle(Action *action)
 				else command(key.sym == SDLK_LEFT ? Prev : Next);
 				break;
 			case SDLK_PAGEUP: case SDLK_PAGEDOWN:
-				if (_view == View::Frames && _pic.count)
+				if (raw() && _pic.count)
 				{
 					_frame = std::clamp(_frame + (key.sym == SDLK_PAGEUP ? -10 : 10), 0, _pic.count - 1);
 					load();
@@ -643,6 +720,13 @@ void SpriteViewer::handle(Action *action)
 			case SDLK_HOME: select(0); break;
 			case SDLK_END: select((int)_matches.size() - 1); break;
 			case SDLK_SPACE: command(Play); break;
+			case SDLK_a: command(CyclePose, move ? -1 : 1); break;
+			case SDLK_v: command(Tool(PixelMode + (int(_scene)+1)%4)); break;
+			case SDLK_LEFTBRACKET: case SDLK_RIGHTBRACKET: command(Rotate, key.sym == SDLK_LEFTBRACKET ? -1 : 1); break;
+			case SDLK_COMMA: case SDLK_PERIOD: command(key.sym == SDLK_COMMA ? StepBack : StepNext); break;
+			case SDLK_b: if (raw()) { _start = _frame; if (_end < _start) _end = -1; } break;
+			case SDLK_n: if (raw()) { _end = _frame; if (_start > _end) _start = 0; } break;
+			case SDLK_u: if (_view == View::Unit) { _selection.gun = -1; load(); } break;
 			case SDLK_z: command(Undo, move ? -1 : 1); break;
 			case SDLK_y: command(Undo, -1); break;
 			case SDLK_g: command(Grid); break;
@@ -684,7 +768,7 @@ void SpriteViewer::handle(Action *action)
 				_ink = Uint8((x - _right - 2) / _swatch + 16 * ((y - 33) / _swatch));
 			else if (_canvas.contains(x, y) && y >= _canvas.y + _canvas.h - stripHeight())
 			{
-				_frame = std::min(7, (x - _canvas.x) / (_canvas.w / 8));
+				_frame = (std::min(7, (x - _canvas.x) / (_canvas.w / 8)) + 8 - (_scene == Scene::Iso3D ? _angle : 0)) % 8;
 				_play = false;
 				load();
 			}
