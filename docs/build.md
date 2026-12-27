@@ -29,6 +29,17 @@ sh packaging/package.sh macos
 
 Look in `dist/`. The package step copies the editor, runtime libraries, common assets, standard rules, guide and licence notices. Never add player profiles or original game data to a release. The workflow checks the version on each operating system and verifies the Mac app signature and both architectures.
 
+### Geometry test
+
+Run this without the engine or game data to check mirrored template bits, four-tile part order, inherited dimensions and armour rule output.
+
+```sh
+c++ -std=c++17 tests/shape.cpp src/SpriteCollision.cpp -o check-shape && ./check-shape
+```
+
 ### Manual regression check
 
 Use a disposable game profile. Inspect an atlas row and all eight facings, then a walking and dying unit. Pause in each view and step back and forward. Preview a rifle shot and an explosion. Edit one tick, change views, return and check that neighbouring ticks are untouched. Export the frame and sheet twice. Confirm distinct filenames, palette index zero transparency, a byte-identical source backup and unchanged source files and options. Restart and confirm the original artwork loads.
+
+
+For alignment, nudge a planted foot, undo and try a move that would cut off the sprite. Inspect a four-part Classic footprint, change one quadrant and export Rules. Load the override in a disposable mod and compare the selected template and dimensions. In Realistic, clear a pixel, export a mask and verify that the same pixel becomes transparent. Repeat on another facing to check isolation.

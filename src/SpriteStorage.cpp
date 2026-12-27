@@ -32,13 +32,19 @@ std::string savePng(const Picture &p, const Colors &colors, std::string name)
 	}
 	Pixels png;
 	if (lodepng::encode(png, p.pixels.data(), p.width, p.height, state)) return "PNG error";
+	return saveFile(name, ".png", png);
+}
+
+std::string saveFile(std::string name, std::string extension, const Pixels &data)
+{
+	if (data.empty()) return "No data to export";
 	const std::string dir = Options::getUserFolder() + "SpriteExports/";
 	if (!CrossPlatform::folderExists(dir) && !CrossPlatform::createFolder(dir)) return "Cannot create SpriteExports";
 	for (int i = 0; i < 10000; ++i)
 	{
-		std::string file = name + (i ? "-" + to_string(i) : "") + ".png";
+		std::string file = name + (i ? "-" + to_string(i) : "") + extension;
 		if (!CrossPlatform::fileExists(dir + file))
-			return CrossPlatform::writeFile(dir + file, png) ? "Saved  SpriteExports/" + file : "Write failed";
+			return CrossPlatform::writeFile(dir + file, data) ? "Saved  SpriteExports/" + file : "Write failed";
 	}
 	return "Export folder full";
 }

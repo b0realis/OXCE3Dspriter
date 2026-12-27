@@ -26,7 +26,8 @@ using std::to_string;
 using Pixels = std::vector<Uint8>;
 using Key = std::tuple<View, int, int, int, Pose, int, bool>;
 enum Tool { Atlas, Units, Frames, Effects, Sheets, Guns, Info, Export, Sheet, Backup, Close, Prev, Next, CyclePose, Play,
-	PixelMode, Classic, Iso3D, FPS, Rotate, StepBack, StepNext, PaletteNext, Red, Green, Blue, Erase, Undo, Reset, Smaller, Fit, Bigger, Search, Grid };
+	PixelMode, Classic, Iso3D, FPS, Rotate, StepBack, StepNext, PaletteNext, Red, Green, Blue, Erase, Undo, Reset, Smaller, Fit, Bigger, Search, Grid,
+	Art, Ground, ClassicBox, RealBox, Stand, Kneel, Lift, Part, Loft, Rules, Mask };
 
 std::string upper(std::string text)
 {
@@ -47,6 +48,19 @@ class SpriteViewer final : public State
 	std::vector<int> _matches;
 	int _index = 0, _first = 0, _frame = 3, _phase = 0;
 	Selection _selection;
+	Tool _tool = Art;
+	int _part = 0;
+	Rect _footprint{};
+	bool _clear = false;
+	std::map<std::string, Shape> _shapes;
+	std::map<std::string, std::vector<Shape>> _history;
+	int groundX() const;
+	int groundY() const;
+	Shape shape() const;
+	void adjustShape(Tool tool, int delta);
+	void drawTools(int x, int y, int width);
+	void guides(Rect v);
+	bool visual(int index) const { return _pic.effects.empty() || !_pic.effects[index]; }
 	Scene _scene = Scene::Pixels;
 	Backups _backups;
 	int _angle = 0, _start = 0, _end = -1;
@@ -109,7 +123,7 @@ public:
 SpriteViewer::SpriteViewer() :
 	_library(_game->getMod(), _game->getLanguage()), _font(_game->getMod()->getFont("FONT_SMALL")),
 	_w(Options::baseXResolution), _h(Options::baseYResolution), _rail(std::min(190, _w / 4)),
-	_swatch(std::clamp(std::min(_w / 80, (_h - 126) / 16), 4, 10)), _right(_w - 16 * _swatch - 6),
+	_swatch(std::clamp(std::min(_w / 80, (_h - 190) / 16), 4, 10)), _right(_w - 16 * _swatch - 6),
 	_lines((_h - 64) / 10), _canvas{_rail + 3, 44, _right - _rail - 6, _h - 91}
 {
 	add(_page = new Surface(_w, _h));
@@ -181,6 +195,8 @@ void SpriteViewer::load()
 		if (!_pic.count) _play = false;
 		else _frame %= _pic.count;
 		_phase %= _pic.steps;
+		if (_part >= int(_pic.shape.loft.size())) _part = 0;
+		if (_tool == ClassicBox && _pic.shape.loft.empty()) _tool = Art;
 		_original = _pic.pixels;
 		if (auto it = _edits.find(key()); it != _edits.end()) _pic.pixels = it->second;
 	}
@@ -302,8 +318,19 @@ void SpriteViewer::undo(bool redo)
 
 void SpriteViewer::shift(int dx, int dy)
 {
-	if (_pic.pixels.empty() || !remember()) return;
+	if (_pic.pixels.empty() || (!dx && !dy)) return;
 	const int w = _pic.width, h = _pic.height;
+	if (_tool == Ground)
+	{
+		for (int y=0; y<h; ++y)
+			for (int x=0; x<w; ++x)
+				if (_pic.pixels[y*w+x] && (x+dx<0 || x+dx>=w || y+dy<0 || y+dy>=h))
+				{
+					_message = "That move would clip the artwork. Use a smaller offset.";
+					return;
+				}
+	}
+	if (!remember()) return;
 	for (int y = 0; y < h; ++y)
 		for (int x = 0; x < w; ++x)
 			_pic.pixels[y*w+x] = x-dx < 0 || x-dx >= w || y-dy < 0 || y-dy >= h ? 0 : _undo.back()[(y-dy)*w+x-dx];
@@ -323,7 +350,7 @@ void SpriteViewer::stroke(int x, int y, bool replace)
 	const int at = pixel(x, y);
 	if (at < 0) return;
 	if (!_painting && !remember()) return;
-	if (replace)
+	if (replace && _tool != RealBox)
 	{
 		Uint8 old = _pic.pixels[at];
 		std::replace(_pic.pixels.begin(), _pic.pixels.end(), old, _ink);
@@ -337,7 +364,14 @@ void SpriteViewer::stroke(int x, int y, bool replace)
 		int dx = at % _pic.width - ax, dy = at / _pic.width - ay;
 		int n = std::max({1, std::abs(dx), std::abs(dy)});
 		for (int i = 0; i <= n; ++i)
-			_pic.pixels[(ay + std::lround(double(dy)*i/n))*_pic.width + ax + std::lround(double(dx)*i/n)] = _ink;
+		{
+			int index = (ay + std::lround(double(dy)*i/n))*_pic.width + ax + std::lround(double(dx)*i/n);
+			// A realistic sprite hit is a non-zero pixel. Adding a hit over
+			// existing art must preserve that pixel's original palette index.
+			if (_tool != RealBox) _pic.pixels[index] = _ink;
+			else if (visual(index) && (_clear || !_ink || !_pic.pixels[index]))
+				_pic.pixels[index] = _clear ? 0 : _ink;
+		}
 		_painting = true;
 	}
 	storeEdit();
@@ -419,6 +453,137 @@ void SpriteViewer::drawStrip()
 	_stripRow = row();
 }
 
+int SpriteViewer::groundX() const
+{
+	return _pic.feetX >= 0 ? _pic.feetX : _pic.width/2;
+}
+
+int SpriteViewer::groundY() const
+{
+	return _pic.feetY >= 0 ? _pic.feetY : _pic.height-1;
+}
+
+Shape SpriteViewer::shape() const
+{
+	auto result = _pic.shape;
+	auto it = _shapes.find(_pic.armor);
+	if (it != _shapes.end()) result.apply(it->second);
+	return result;
+}
+
+void SpriteViewer::adjustShape(Tool tool, int delta)
+{
+	auto value = shape();
+	if (value.loft.empty()) return;
+	if (tool == Part) { _part = (_part + int(value.loft.size()) + delta) % int(value.loft.size()); return; }
+	if (!protect()) return;
+	auto &changes = _shapes[_pic.armor];
+	auto &history = _history[_pic.armor];
+	if (history.size() >= 32) history.erase(history.begin());
+	history.push_back(changes);
+	switch (tool)
+	{
+	case Stand: changes.stand = std::clamp(value.stand+delta, 1, std::max(1,25-value.lift)); break;
+	case Kneel: changes.kneel = std::clamp(value.kneel+delta, 0, std::max(0,25-value.lift)); break;
+	case Lift: changes.lift = std::clamp(value.lift+delta, 0, std::max(0,25-std::max(value.stand,value.kneel))); break;
+	case Loft:
+	{
+		int count = int(_game->getMod()->getVoxelData()->size()/16);
+		changes.loft = value.loft;
+		if (count) changes.loft[_part] = (value.loft[_part]+count+delta)%count;
+		break;
+	}
+	default: break;
+	}
+	_message = "Classic   " + _pic.armor + "   Left +1   Right -1   Rules saves an armour override";
+}
+
+void SpriteViewer::drawTools(int x, int y, int width)
+{
+	int half = width/2;
+	button(x,y,half-1,Art,"Art",_tool == Art);
+	button(x+half,y,half,Ground,"Ground",_tool == Ground);
+	if (!_pic.shape.loft.empty()) button(x,y+12,half-1,ClassicBox,"Classic",_tool == ClassicBox);
+	button(x+half,y+12,half,RealBox,"Realistic",_tool == RealBox);
+	if (_tool == ClassicBox && !_pic.shape.loft.empty())
+	{
+		auto s = shape();
+		button(x,y+25,half-1,Stand,"Stand " + to_string(s.stand));
+		button(x+half,y+25,half,Kneel,"Kneel " + to_string(s.kneel));
+		button(x,y+37,half-1,Lift,"Lift " + to_string(s.lift));
+		button(x+half,y+37,half,Part,"Part " + to_string(_part));
+		button(x,y+49,half-1,Loft,"Loft " + to_string(s.loft[_part]));
+		button(x+half,y+49,half,Rules,"Rules");
+		text(x,y+62,width,"Left +    Right -",_muted);
+	}
+	if (_tool == Ground)
+		text(x,y+26,width,"Click the sole to align\nArrows nudge 1 px\nX " + to_string(groundX()) + "  Y " + to_string(groundY()),_muted,true);
+	if (_tool == RealBox)
+	{
+		button(x,y+25,width,Mask,"Export mask");
+		text(x,y+39,width,"Solid = visible\nLeft adds ink\nRight clears",_muted,true);
+	}
+}
+
+// A fixed cross marks the sprite origin. Classic's inset is the precise
+// top-down footprint. Its projection is a guide at the preview's scale.
+void SpriteViewer::guides(Rect v)
+{
+	int cx = _x + groundX()*_zoom + _zoom/2;
+	int cy = _y + std::min(_pic.height-1,groundY())*_zoom + _zoom/2;
+	auto dot = [&](int x, int y, Uint8 color) {
+		if (v.contains(x,y)) _page->setPixel(x,y,color);
+	};
+	if (_tool == ClassicBox && !_pic.shape.loft.empty())
+	{
+		auto s = shape();
+		auto &data = *_game->getMod()->getVoxelData();
+		const int side = s.side(), step = std::min(4,64/side);
+		_footprint = {v.x+3,v.y+3,side*step,side*step};
+		// Project each solid column. Adjacent columns share their top and
+		// bottom edges, so only the outer contour needs a full-strength line.
+		const double angle = (1 + (_scene == Scene::Iso3D ? _angle : 0))*0.7853981634;
+		const double c = std::cos(angle), sn = std::sin(angle);
+		double slope = _scene == Scene::FPS ? 0. : _scene == Scene::Iso3D ? 0.68 : 0.5;
+		int height = _pic.kneeling ? s.kneel : s.stand;
+		std::vector<int> top(v.w,v.h), bottom(v.w,-1);
+		for (int y=0; y<side; ++y)
+			for (int x=0; x<side; ++x)
+			{
+				if (!s.occupied(data,x,y)) continue;
+				double u = x+0.5-side/2, d = y+0.5-side/2;
+				int px = cx-v.x + int(std::lround((u*c+d*sn)*1.414214*_zoom));
+				int py = cy-v.y + int(std::lround(((d*c-u*sn)*1.414214*slope-s.lift)*_zoom));
+				for (int k=std::max(0,px-_zoom/2); k<std::min(v.w,px+_zoom/2+1); ++k)
+				{
+					top[k] = std::min(top[k],py-height*_zoom);
+					bottom[k] = std::max(bottom[k],py);
+				}
+			}
+		for (int i=0; i<v.w; ++i)
+			for (int j=std::max(0,top[i]); j<=std::min(v.h-1,bottom[i]); ++j)
+			{
+				bool edge = j == top[i] || j == bottom[i] || !i || i == v.w-1 ||
+					j < top[i-1] || j < top[i+1] || j > bottom[i-1] || j > bottom[i+1];
+				if (edge || !((i+j)%7)) dot(v.x+i,v.y+j,_accent);
+			}
+		box(_footprint,_paper);
+		for (int y=0; y<side; ++y)
+			for (int x=0; x<side; ++x)
+			{
+				bool current = s.part(x,y)==_part;
+				box({_footprint.x+x*step,_footprint.y+y*step,step-1,step-1},
+					s.occupied(data,x,y) ? (current ? _accent : _white) : (current ? _panel : _dark));
+			}
+	}
+	if (_tool == Ground || _tool == ClassicBox)
+	{
+		for (int i=v.x; i<v.x+v.w; i+=3) dot(i,cy,_accent);
+		for (int i=v.y; i<v.y+v.h; i+=3) dot(cx,i,_accent);
+		for (int i=-5; i<=5; ++i) { dot(cx+i,cy,_white); dot(cx,cy+i,_white); }
+	}
+}
+
 void SpriteViewer::drawCanvas()
 {
 	Rect v = _canvas;
@@ -438,8 +603,8 @@ void SpriteViewer::drawCanvas()
 	_y = v.y + (v.h - _pic.height * _zoom) / 2 + _dy;
 	if (staged)
 	{
-		int foot = _pic.feetX < 0 ? v.w/2 : _x-v.x + _pic.feetX*_zoom;
-		int ground = _pic.feetY < 0 ? v.h*3/4 : _y-v.y + _pic.feetY*_zoom;
+		int foot = _x-v.x + groundX()*_zoom;
+		int ground = _pic.feetY < 0 && _tool != Ground ? v.h*3/4 : _y-v.y + groundY()*_zoom;
 		drawStage(*_page, v, _scene, _angle, _zoom, foot, std::clamp(ground, v.h/2, v.h-1), _colors);
 	}
 	for (int y = std::max(_y, v.y); y < std::min(_y + _pic.height * _zoom, v.y + v.h); ++y)
@@ -450,17 +615,26 @@ void SpriteViewer::drawCanvas()
 		{
 			int sx = (x - _x) / _zoom;
 			Uint8 color = _pic.pixels[sy * _pic.width + sx];
+			if (_tool == RealBox && color && visual(sy*_pic.width+sx))
+			{
+				bool edge = !sx || !sy || sx==_pic.width-1 || sy==_pic.height-1;
+				int pos = sy*_pic.width+sx;
+				if (edge || !_pic.pixels[pos-1] || !_pic.pixels[pos+1] || !_pic.pixels[pos-_pic.width] ||
+					!_pic.pixels[pos+_pic.width] || !((x+y)%5)) color = _accent;
+			}
 			if (staged && !color) continue;
 			if (!color) color = ((sx / 4 + sy / 4) & 1) ? _paper : _panel;
 			if (_grid && _zoom >= 4 && ((x - _x) % _zoom == 0 || (y - _y) % _zoom == 0)) color = _dark;
 			line[x] = color;
 		}
 	}
+	guides(v);
 }
 
 void SpriteViewer::draw()
 {
 	_buttons.clear();
+	_footprint = {};
 	box({0, 0, _w, _h}, _paper);
 	button(2, 2, 37, Atlas, "FPS art", _view == View::Atlas);
 	button(40, 2, 32, Units, "Units", _view == View::Unit);
@@ -468,7 +642,7 @@ void SpriteViewer::draw()
 	button(111, 2, 39, Effects, "Effects", _view == View::Effects);
 	button(151, 2, 37, Sheets, "Sheets", _view == View::Sheets);
 	button(189, 2, 33, Guns, "Guns", _view == View::Guns);
-	text(228, 3, _w - 434, "OXCE3Dspriter", _accent);
+	if (_w >= 530) text(228, 3, _w - 434, "OXCE3Dspriter", _accent);
 	button(_w - 202, 2, 30, Info, "Info", _info);
 	button(_w - 171, 2, 45, Backup, "Backup");
 	button(_w - 125, 2, 41, Export, "Export");
@@ -490,6 +664,7 @@ void SpriteViewer::draw()
 			"RGB   Left +1   Right -1   Shift x8   Right-click Palette to reset\n"
 			"Export   Current frame     Sheet   Atlas or clip with edits\n"
 			"V   Scene     [ ]   Orbit 3DIso     A   Pose     , .   Step     B N   Clip bounds\n"
+			"H   Art / ground / Classic / Realistic   Click the sole to align. Rules saves Classic.\n"
 			"Backup   Copy originals     Edits stay here until exported.\n"
 			"Output   " + Options::getUserFolder() + "SpriteExports/", _white, true);
 		return;
@@ -531,6 +706,7 @@ void SpriteViewer::draw()
 	button(x + 16, y + 47, width - 32, Fit, "Fit");
 	button(x + width - 15, y + 47, 15, Bigger, "+");
 
+	drawTools(x,y+60,width);
 	const Rect &v = _canvas;
 	if (row() >= 0) text(v.x, 19, v.w, entries[row()].name, _accent);
 	button(v.x, 30, 36, PixelMode, "Pixels", _scene == Scene::Pixels);
@@ -559,7 +735,10 @@ void SpriteViewer::draw()
 	text(4, _h - 19, _w - 8, _palettes[_paletteIndex] + "   " + _pic.details, _muted);
 	int at = pixel(_mouseX, _mouseY);
 	std::string status = _pic.source;
-	if (at >= 0)
+	if (at >= 0 && _tool == Ground) status = "Click the sole to centre it at the cross. Arrows move by one pixel.";
+	else if (at >= 0 && _tool == ClassicBox) status = "Top view at left. Pick a tile, then Loft. Rules exports the armour.";
+	else if (at >= 0 && _tool == RealBox) status = "Left adds solid pixels. Right clears them. Export mask saves the silhouette.";
+	else if (at >= 0)
 		status = "X " + to_string(at % _pic.width) + "  Y " + to_string(at / _pic.width) + "  #" +
 			to_string(_pic.pixels[at]) + "     Right click to pick    Shift+arrows to move";
 	text(4, _h - 10, _w - 8, _message.empty() ? status : _message, _accent);
@@ -581,14 +760,43 @@ void SpriteViewer::command(Tool tool, int delta)
 		_frame = next == View::Frames ? 0 : 3;
 		_phase = _zoom = 0;
 		if (sameList) select(_index);
-		else { _filter.clear(); filter(); }
+		else
+		{
+			int previousModel = _selection.model;
+			int previousGun = _selection.gun;
+			_filter.clear();
+			filter();
+			if (next == View::Unit || next == View::Frames) select(previousModel);
+			if (next == View::Guns && previousGun >= 0) select(previousGun);
+		}
+		break;
+	}
+	case Art: case Ground: case ClassicBox: case RealBox:
+		_tool = tool;
+		_clear = false;
+		break;
+	case Part: case Loft: case Lift: case Stand: case Kneel: adjustShape(tool, delta); break;
+	case Rules:
+	{
+		const auto it = _shapes.find(_pic.armor);
+		auto rules = (it != _shapes.end() ? it->second : shape()).rules(_pic.armor);
+		_message = saveFile("classic", ".rul", Pixels(rules.begin(), rules.end()));
+		break;
+	}
+	case Mask:
+	{
+		auto mask = _pic;
+		for (int i=0; i<int(mask.pixels.size()); ++i) mask.pixels[i] = mask.pixels[i] && visual(i);
+		Colors binary{};
+		binary[1] = {255,255,255,0};
+		_message = savePng(mask,binary,"silhouette");
 		break;
 	}
 	case Backup: protect(); break;
 	case Info: _info = !_info; break;
 	case Export: case Sheet: exportPng(tool == Sheet); break;
 	case Close:
-		if (!_confirm && (!_edits.empty() || !_tints.empty()))
+		if (!_confirm && (!_edits.empty() || !_tints.empty() || !_shapes.empty()))
 		{
 			_message = "Close again to discard session edits. Export first to keep them.";
 			_confirm = true;
@@ -629,8 +837,21 @@ void SpriteViewer::command(Tool tool, int delta)
 	case Red: case Green: case Blue: tint(tool, delta); break;
 	case Erase: _ink = 0; break;
 	case Grid: _grid = !_grid; break;
-	case Undo: undo(delta < 0); break;
+	case Undo:
+		if (_tool == ClassicBox)
+		{
+			auto &history = _history[_pic.armor];
+			if (!history.empty())
+			{
+				_shapes[_pic.armor] = history.back();
+				history.pop_back();
+				if (history.empty()) _shapes.erase(_pic.armor);
+			}
+		}
+		else undo(delta < 0);
+		break;
 	case Reset:
+		if (_tool == ClassicBox) { _shapes.erase(_pic.armor); _history.erase(_pic.armor); break; }
 		if (_edits.count(key()) && remember())
 		{
 			_edits.erase(key());
@@ -698,15 +919,19 @@ void SpriteViewer::handle(Action *action)
 			switch (key.sym)
 			{
 			case SDLK_ESCAPE: command(Close); break;
+			case SDLK_h:
+				command(_tool == Art ? Ground : _tool == Ground && !_pic.shape.loft.empty() ? ClassicBox :
+					_tool == RealBox ? Art : RealBox);
+				break;
 			case SDLK_SLASH: command(Search); break;
 			case SDLK_UP: case SDLK_DOWN:
 			{
 				int dy = key.sym == SDLK_UP ? -1 : 1;
-				if (move) shift(0, dy); else select(_index + dy);
+				if (move || _tool == Ground) shift(0, dy); else select(_index + dy);
 				break;
 			}
 			case SDLK_LEFT: case SDLK_RIGHT:
-				if (move) shift(key.sym == SDLK_LEFT ? -1 : 1, 0);
+				if (move || _tool == Ground) shift(key.sym == SDLK_LEFT ? -1 : 1, 0);
 				else command(key.sym == SDLK_LEFT ? Prev : Next);
 				break;
 			case SDLK_PAGEUP: case SDLK_PAGEDOWN:
@@ -773,8 +998,24 @@ void SpriteViewer::handle(Action *action)
 				load();
 			}
 			else if (b == SDL_BUTTON_MIDDLE && _canvas.contains(x, y)) _panning = true;
+			else if (_tool == ClassicBox && _footprint.contains(x,y))
+			{
+				auto s = shape();
+				int step = _footprint.w/s.side();
+				_part = s.part((x-_footprint.x)/step,(y-_footprint.y)/step);
+			}
+			else if (_tool == Ground && pixel(x,y)>=0 && b==SDL_BUTTON_LEFT)
+			{
+				int at = pixel(x,y);
+				shift(groundX()-at%_pic.width,std::min(_pic.height-1,groundY())-at/_pic.width);
+			}
+			else if (_tool == RealBox && (b == SDL_BUTTON_LEFT || b == SDL_BUTTON_RIGHT))
+			{
+				_clear = b == SDL_BUTTON_RIGHT;
+				stroke(x,y,false);
+			}
 			else if (b == SDL_BUTTON_RIGHT && pixel(x, y) >= 0) _ink = _pic.pixels[pixel(x, y)];
-			else if (b == SDL_BUTTON_LEFT) stroke(x, y, SDL_GetModState() & KMOD_SHIFT);
+			else if (b == SDL_BUTTON_LEFT && _tool == Art) stroke(x, y, SDL_GetModState() & KMOD_SHIFT);
 		}
 		else if (_panning) { _dx += x - _mouseX; _dy += y - _mouseY; }
 		else if (_painting) stroke(x, y, false);

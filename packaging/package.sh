@@ -68,11 +68,12 @@ case "$platform" in
         done
         install_name_tool -add_rpath @executable_path/../Frameworks "$exe"
         codesign --force --sign - "$c/Frameworks/"*.dylib
+        strip -S "$exe"
         codesign --force --sign - "$exe"
         codesign --force --sign - "$app"
         codesign --verify --deep --strict "$app"
         "$c/MacOS/spriter" -version | grep 'OXCE3Dspriter 1.0.0'
         lipo "$exe" -verify_arch arm64 x86_64
-        ditto -c -k --keepParent "$out" "$out.zip"
+        ditto --noextattr --norsrc -c -k --keepParent "$out" "$out.zip"
         ;;
 esac

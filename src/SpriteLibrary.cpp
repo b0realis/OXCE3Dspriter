@@ -15,6 +15,7 @@
 #include "../Mod/ExtraSprites.h"
 #include "../Mod/Mod.h"
 #include "../Mod/RuleItem.h"
+#include "../Mod/RuleSoldier.h"
 #include "../Mod/Unit.h"
 #include "../Savegame/BattleUnit.h"
 #include "../Savegame/SavedBattleGame.h"
@@ -80,7 +81,10 @@ std::string source(Mod *mod, const std::string &sheet, const SurfaceSet *set, in
 
 Picture copy(const Surface &s, int x, int y, int w, int h, int count)
 {
-	Picture picture{w, h, count, {}, {}, {}, 1, {}};
+	Picture picture;
+	picture.width = w;
+	picture.height = h;
+	picture.count = count;
 	picture.pixels.resize(size_t(w) * h);
 	for (int line = 0; line < h; ++line)
 		std::copy_n(s.getRaw(x, y + line), w, picture.pixels.data() + line * w);
@@ -114,18 +118,19 @@ Library::Library(Mod *mod, Language *lang) : _mod(mod), _atlas(FirstPerson::turr
 	for (const auto &group : mod->getFirstPerson().turretSprites())
 	{
 		const auto &sheet = group.first;
-		auto label = [&](int row, const std::string &role) {
+		auto label = [&](int row, const std::string &role, int size) {
 			if (row < 0 || row >= (int)_rows.size()) return;
 			Entry &entry = _rows[row];
+			entry.anchor = size == 1 ? 24 : 32;
 			if (entry.name == to_string(row)) entry.name += " " + sheet.substr(0, sheet.find_last_of('.')) + " " + role;
 			entry.search += " " + sheet + " " + role;
 		};
 		for (const auto &art : group.second)
 		{
-			label(art.body, "body");
-			for (int row : art.mounts) label(row, "mount");
-			for (int row : art.walk) label(row, "walk");
-			for (int row : art.hover) label(row, "hover");
+			label(art.body, "body", art.size);
+			for (int row : art.mounts) label(row, "mount", art.size);
+			for (int row : art.walk) label(row, "walk", art.size);
+			for (int row : art.hover) label(row, "hover", art.size);
 		}
 	}
 
@@ -243,6 +248,9 @@ Picture Library::read(View view, int row, int frame, int phase, Selection select
 	if (view == View::Atlas)
 	{
 		auto p = copy(*_atlas, (frame % 8) * 64, row * 32, 64, 32, 8);
+		p.feetX = 32;
+		// Atlas art is inserted at row 16 of the 64-row unit buffer.
+		p.feetY = _rows[row].anchor;
 		p.files = {rules.turretAtlas().file};
 		p.source = path(p.files.front());
 		p.details = "Atlas 512 x " + to_string(_atlas->getHeight()) + "   Cell " + to_string(frame % 8 * 64) + ", " + to_string(row * 32);
@@ -271,6 +279,7 @@ Picture Library::read(View view, int row, int frame, int phase, Selection select
 		int index = entry.first + frame % count;
 		if (auto *s = set->getFrame(index)) p = copy(*s, 0, 0, s->getWidth(), s->getHeight(), count);
 		p.count = count;
+		if (view == View::Frames && p.height == 40) p.feetY = 32;
 		p.files = {source(_mod, sheet, set, index)};
 		p.source = path(p.files.front());
 		p.details = sheet + "   Frame " + to_string(index) + "   " + to_string(count) + " frames";
@@ -342,13 +351,34 @@ Picture Library::read(View view, int row, int frame, int phase, Selection select
 	p.width = fire ? 160 : 64;
 	p.height = fire ? 96 : 64;
 	p.pixels.resize(p.width * p.height);
-	auto layer = [&](const Surface &s, int cx, int cy) {
+	if (fire) p.effects.resize(p.pixels.size());
+	p.armor = armor->getType();
+	p.shape = {armor->getLoftempsSet(), actor.getStandHeight(), actor.getKneelHeight(), actor.getFloatHeight()};
+	p.kneeling = pose == Pose::Kneel;
+	// Armour-only entries use a generic model. Resolve inherited dimensions
+	// from an eligible soldier instead of the mannequin's arbitrary unit type.
+	if (!entry.unit)
+	{
+		const auto &types = armor->getUnitsRaw();
+		const auto &ids = _mod->getSoldiersList();
+		auto *soldier = !types.empty() ? types.front() : ids.empty() ? nullptr : _mod->getSoldier(ids.front());
+		if (soldier)
+		{
+			if (armor->getStandHeight() < 0) p.shape.stand = soldier->getStandHeight();
+			if (armor->getKneelHeight() < 0) p.shape.kneel = soldier->getKneelHeight();
+			if (armor->getFloatHeight() < 0) p.shape.lift = soldier->getFloatHeight();
+		}
+	}
+	auto layer = [&](const Surface &s, int cx, int cy, bool fx = false) {
 		for (int y = 0; y < s.getHeight(); ++y)
 			for (int x = 0; x < s.getWidth(); ++x)
 			{
 				int u = cx + x - s.getWidth()/2, v = cy + y - s.getHeight()/2;
 				if (u >= 0 && u < p.width && v >= 0 && v < p.height && s.getPixel(x,y))
+				{
 					p.pixels[v*p.width+u] = s.getPixel(x,y);
+					if (fx) p.effects[v*p.width+u] = 1;
+				}
 			}
 	};
 	int dx = 0, dy = 0;
@@ -361,7 +391,8 @@ Picture Library::read(View view, int row, int frame, int phase, Selection select
 	int x = p.width/2 - dx, y = p.height/2 - dy;
 	layer(buffer, x, y);
 	p.feetX = x;
-	p.feetY = y + (size == 2 ? (custom ? 15 : 19) : 10);
+	// Match startCard's registration point, independent of walk phase.
+	p.feetY = y + (size == 2 ? 16 : 8);
 	if (gun)
 	{
 		auto effect = [&](const std::string &name, int index, int u, int v) {
@@ -369,7 +400,7 @@ Picture Library::read(View view, int row, int frame, int phase, Selection select
 			if (!parts || index < 0) return;
 			if (auto *s = parts->getFrame(index))
 			{
-				layer(*s, u, v);
+				layer(*s, u, v, true);
 				p.files.push_back(source(_mod, name, parts, index));
 			}
 		};

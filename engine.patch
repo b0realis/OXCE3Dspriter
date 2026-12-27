@@ -1,19 +1,20 @@
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 00da0d581..a5c35faba 100644
+index 00da0d581..db4bdefe0 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -523,6 +523,10 @@ if ( OXCE_FIRSTPERSON )
+@@ -523,6 +523,11 @@ if ( OXCE_FIRSTPERSON )
      FirstPerson/FirstPersonVoxelUnits.cpp
      FirstPerson/FirstPersonVr.cpp
      FirstPerson/OptionsFirstPersonState.cpp
 +    FirstPerson/SpriteLibrary.cpp
 +    FirstPerson/SpriteViewer.cpp
++    FirstPerson/SpriteCollision.cpp
 +    FirstPerson/SpriteStorage.cpp
 +    FirstPerson/SpriteStage.cpp
    )
  else ()
    set ( firstperson_src )
-@@ -691,6 +695,7 @@ if (( APPLE AND CREATE_BUNDLE ) OR CPACK_GENERATOR STREQUAL "7Z" )
+@@ -691,6 +696,7 @@ if (( APPLE AND CREATE_BUNDLE ) OR CPACK_GENERATOR STREQUAL "7Z" )
  endif ()
  
  add_executable ( openxcom  ${application_type} ${openxcom_src} ${openxcom_icon} )

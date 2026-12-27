@@ -41,6 +41,22 @@ Spriter opens its own window. There is no game-menu entry. The editor reads the 
 
 *UFO · The rifle preview uses the weapon’s first compatible ammunition. The practice stage illustrates motion without simulating combat.*
 
+## Line up the feet and check a hit
+
+Press **H** or use the controls beneath the palette.
+
+| Tool | What changes |
+| --- | --- |
+| **Ground** | Click a sole to place it at the cross, or nudge the artwork with the arrow keys. A move that would clip a painted pixel is refused. |
+| **Classic** | In Units or Guns, inspect the top-down footprint and projected volume. Pick a tile, change its LOFTEMPS template and adjust standing, kneeling and floating heights. **Rules** writes an OXCE armour override. |
+| **Realistic** | Inspect the opaque sprite silhouette. Add solid pixels in the selected colour or clear them with a right drag. **Export** keeps the artwork. **Export mask** makes a separate white-on-transparent reference. |
+
+![A four-tile Sentinel with its Classic hit volume and top-down footprint](docs/classic-hitbox.png)
+
+*ROSIGMA · Click a quadrant of the footprint to select the corresponding armour part. The sloping outline is a visual guide.*
+
+[How alignment, masks and Classic overrides work](docs/guide.md#ground-and-hitboxes)
+
 ## Protect your work
 
 Before the first change, Spriter copies the identifiable original sprite files to `SpriteExports/Backups/` in the selected user folder. **Backup** also works on demand. **Export** writes the displayed frame. **Sheet** writes the full FPS atlas or the current sequence. Existing exports get a new numbered filename. Export before closing.

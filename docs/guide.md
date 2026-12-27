@@ -39,6 +39,41 @@ The Mac app is ad-hoc signed. If macOS asks for confirmation, review the downloa
 4. Switch between **Units** and **Frames** to inspect the same model. **Guns** uses the last unit. Choose a weapon there, then return to Units to see the equipped pose. Press **U** on Units to clear the weapon. Some designs have a built-in weapon or no hand animation.
 5. In **Effects**, **Frames** or **Sheets**, use **Left/Right** for single frames and **Page Up/Down** for ten. Set **B** at the beginning and **N** at the inclusive end of a custom sequence. Play or export that range. Selecting a different row resets the range. **Home/End** select the first or last list entry.
 
+## Ground and hitboxes
+
+The tools beneath the palette work in Pixels and on all three stages. **H** cycles through the available tools. **Art** restores normal painting and navigation. **Space** pauses or resumes playback.
+
+### Align the feet
+
+**Ground** shows a fixed cross at the reference point. Click the intended contact pixel, such as the centre between a pair of planted feet, to move that pixel to the cross. Use the arrow keys for one-pixel nudges. A move stops if it would crop a non-transparent pixel. **Z** undoes a move. The position is baked into the current frame’s pixels, so exporting it requires no offset file.
+
+The cross is a registration guide. Composed units use the engine’s floor reference at row 40 or 48. Atlas cells start 16 rows into that buffer. Guides at the bottom edge sit on the final editable row. Raw 32×40 unit frames use the floor diamond at row 32. Other loose frames use a bottom-centre reference. For hovering units keep the intended clearance, and check several steps and facings before exporting. A move operates on the whole current picture, including any effects in a flattened shot. Use Frames for the underlying pieces.
+
+![The ground reference on a UFO soldier](ground.png)
+
+*The white cross marks the registration point. Nudge the artwork until the planted feet sit there.*
+
+### Classic armour
+
+Select **Units** or **Guns**, then **Classic**. The square at upper left is the top-down game footprint. For a large unit, click a quadrant or cycle **Part**. The numbering follows OXCE’s four-tile order. The highlighted volume on the stage approximates the projection of that footprint at the displayed pose. The top-down inset is the precise template data.
+
+- **Loft** selects a 16×16 footprint from the loaded LOFTEMPS table for the chosen part. Editing the selection leaves the shared template file untouched.
+- **Stand** and **Kneel** set the height in voxels. Select the corresponding pose to inspect it. **Lift** sets the bottom offset. Keep height plus lift within 25 voxels.
+- Left-click a value to increase it and right-click to decrease it. **Undo** backs out Classic changes on this armour. **Reset** clears its overrides.
+- **Rules** writes a numbered `.rul` file to `SpriteExports`. After editing, it contains the changed height fields and the entire template list if a footprint changed. Without edits it exports the displayed dimensions and footprint. Check inherited values on soldier-only armour before using them.
+
+Classic edits apply to all views of the same armour during the session. An exported override affects every unit wearing that armour if you install it. Review it in a separate test mod loaded after the original. The editor never writes into the source ruleset. A raw sheet on its own has no armour, so it has no Classic controls.
+
+### Realistic sprite hits
+
+**Realistic** highlights opaque pixels. In sprite mode OpenXcom3D derives a hit from a visible pixel in the displayed facing. Left-drag to fill holes with the selected index. Existing solid pixels retain their colour. Right-drag clears pixels. The alpha change is visible when you return to Art. Pick colours in Art or from the palette. Each frame has its own edits.
+
+**Export** saves the changed picture and **Sheet** includes those edits in a sequence. **Export mask** writes a binary indexed PNG for inspection. The game takes the silhouette from the installed artwork, so the mask file is a reference. Use FPS art or the original Frames and Sheets pieces when preparing a replacement. A composed preview is a working copy. A projectile or impact in a firing preview is excluded from the mask. Voxel-unit bodies use separate 3D geometry which this tool does not edit.
+
+![The cyan Realistic silhouette on the same soldier](realistic.png)
+
+*The gap between the legs remains open. Colour zero leaves that part of the mask clear.*
+
 ## Editing and recovery
 
 | Action | Control |

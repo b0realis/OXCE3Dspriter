@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "SpriteCollision.h"
 #include <memory>
 #include <string>
 #include <vector>
@@ -32,6 +33,10 @@ struct Picture
 	int steps = 1;
 	std::vector<std::string> files; // original virtual paths, including ZIP members
 	int feetX = -1, feetY = -1;
+	std::string armor;
+	Shape shape;
+	bool kneeling = false;
+	std::vector<unsigned char> effects; // projectiles and impacts are outside the unit mask
 };
 
 struct Entry
@@ -42,6 +47,7 @@ struct Entry
 	std::string sheet;
 	int first = 0, length = 0;
 	const RuleItem *gun = nullptr;
+	int anchor = 31;
 };
 
 // A model and its chosen weapon survive tab changes. A direction is distinct
