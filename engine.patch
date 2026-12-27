@@ -1,0 +1,300 @@
+diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
+index 082052e76..668778969 100644
+--- a/mod/OpenXcom3D/Language/en-GB.yml
++++ b/mod/OpenXcom3D/Language/en-GB.yml
+@@ -1,4 +1,6 @@
+ en-GB:
++  STR_FPS_SPRITE_VIEWER: "OXCE3Dspriter"
++  STR_FPS_SPRITE_VIEWER_DESC: "Inspect, paint and export FPS art and sprites from active mods."
+   STR_OPENXCOM: "OpenXcom3D"
+   STR_FPS_ARMOR_NORMAL: "Standard armour"
+   STR_FPS_ARMOR_SEA: "Underwater > {0}"
+diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
+index 04f303d05..ab8fcf5f5 100644
+--- a/mod/OpenXcom3D/Language/en-US.yml
++++ b/mod/OpenXcom3D/Language/en-US.yml
+@@ -1,4 +1,6 @@
+ en-US:
++  STR_FPS_SPRITE_VIEWER: "OXCE3Dspriter"
++  STR_FPS_SPRITE_VIEWER_DESC: "Inspect, paint and export FPS art and sprites from active mods."
+   STR_OPENXCOM: "OpenXcom3D"
+   STR_FPS_ARMOR_NORMAL: "Standard armor"
+   STR_FPS_ARMOR_SEA: "Underwater > {0}"
+diff --git a/mod/OpenXcom3D/OpenXcom3D.rul b/mod/OpenXcom3D/OpenXcom3D.rul
+index d90bd3a7d..82cf7eddc 100644
+--- a/mod/OpenXcom3D/OpenXcom3D.rul
++++ b/mod/OpenXcom3D/OpenXcom3D.rul
+@@ -50,6 +50,30 @@ firstPerson:
+   # Mounts are indexed by turret type. -1 or an unknown type keeps the mod art.
+   turretAtlas: Resources/OpenXcom3D/Turrets.png
+   turretSprites:
++    # 40k and ROSIGMA Sentinels. Separate planted stance, then four two-tick strides.
++    - { sheet: SENTPD.PCK, size: 2, body: 434, walk: [435, 435, 436, 436, 437, 437, 438, 438] }
++    - { sheet: SENT_HEAVY_PLASMA.PCK, size: 2, body: 439, walk: [440, 440, 441, 441, 442, 442, 443, 443] }
++    - { sheet: CLOSED_SENTINEL_LASCANNON_BS.PCK, size: 2, body: 444, walk: [445, 445, 446, 446, 447, 447, 448, 448] }
++    - { sheet: CLOSED_SENTINEL_MISSILE_BS.PCK, size: 2, body: 449, walk: [450, 450, 451, 451, 452, 452, 453, 453] }
++    - { sheet: SENT.PCK, size: 2, body: 454, walk: [455, 455, 456, 456, 457, 457, 458, 458] }
++    - { sheet: SENTINEL_MISSILE.PCK, size: 2, body: 459, walk: [460, 460, 461, 461, 462, 462, 463, 463] }
++    - { sheet: SENT2C.PCK, size: 2, body: 464, walk: [465, 465, 466, 466, 467, 467, 468, 468] }
++    - { sheet: CHAOSCULT_SENTINEL_LSCbattle.PCK, size: 2, body: 469, walk: [470, 470, 471, 471, 472, 472, 473, 473] }
++    - { sheet: CHAOSCULT_SENTINEL_RKTbattle.PCK, size: 2, body: 474, walk: [475, 475, 476, 476, 477, 477, 478, 478] }
++    - { sheet: ADEPTASSENTINEL_HBOLTER.PCK, size: 2, body: 479, walk: [480, 480, 481, 481, 482, 482, 483, 483] }
++    - { sheet: ADEPTASSENTINEL_MELTALANCE.PCK, size: 2, body: 484, walk: [485, 485, 486, 486, 487, 487, 488, 488] }
++    - { sheet: SENTINELGV.PCK, size: 2, body: 489, walk: [490, 490, 491, 491, 492, 492, 493, 493] }
++    - { sheet: SL_SENT2_BS.PCK, size: 2, body: 494, walk: [495, 495, 496, 496, 497, 497, 498, 498] }
++    - { sheet: SL_SENT_BS.PCK, size: 2, body: 499, walk: [500, 500, 501, 501, 502, 502, 503, 503] }
++    - { sheet: SL_SENT3_BS.PCK, size: 2, body: 504, walk: [505, 505, 506, 506, 507, 507, 508, 508] }
++    - { sheet: SENTINELGV_AUTOCANNON.PCK, size: 2, body: 509, walk: [510, 510, 511, 511, 512, 512, 513, 513] }
++    - { sheet: SENTPD2.PCK, size: 2, body: 514, walk: [515, 515, 516, 516, 517, 517, 518, 518] }
++    - { sheet: SENTINEL_AUTOCANNON.PCK, size: 2, body: 519, walk: [520, 520, 521, 521, 522, 522, 523, 523] }
++    - { sheet: SENTINEL_HEAVY_FLAMER.PCK, size: 2, body: 524, walk: [525, 525, 526, 526, 527, 527, 528, 528] }
++    - { sheet: SENTINEL_MULTIMELTA.PCK, size: 2, body: 529, walk: [530, 530, 531, 531, 532, 532, 533, 533] }
++    - { sheet: SL_HSENT2_ROCKET_BS.PCK, size: 2, body: 534, walk: [535, 535, 536, 536, 537, 537, 538, 538] }
++    - { sheet: SL_HSENT_LASC_BS.PCK, size: 2, body: 539, walk: [540, 540, 541, 541, 542, 542, 543, 543] }
++    - { sheet: SL_HSENT3_MELTA_BS.PCK, size: 2, body: 544, walk: [545, 545, 546, 546, 547, 547, 548, 548] }
+     - { sheet: XTR_5.PCK, size: 2, body: 0 }
+     - { sheet: ATURRET_SMALL.PCK, size: 1, body: 1 }
+     - { sheet: ATURRET_BIG.PCK, size: 2, body: 2 }
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 00da0d581..273c54646 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -523,6 +523,8 @@ if ( OXCE_FIRSTPERSON )
+     FirstPerson/FirstPersonVoxelUnits.cpp
+     FirstPerson/FirstPersonVr.cpp
+     FirstPerson/OptionsFirstPersonState.cpp
++    FirstPerson/SpriteLibrary.cpp
++    FirstPerson/SpriteViewer.cpp
+   )
+ else ()
+   set ( firstperson_src )
+diff --git a/src/FirstPerson/FirstPersonSpriteHits.cpp b/src/FirstPerson/FirstPersonSpriteHits.cpp
+index 5c7cf02fc..bf6adb495 100644
+--- a/src/FirstPerson/FirstPersonSpriteHits.cpp
++++ b/src/FirstPerson/FirstPersonSpriteHits.cpp
+@@ -1056,8 +1056,9 @@ Position spriteImpact(SavedBattleGame *, const BattleUnit *unit, const Position
+ 
+ // These are optional graphics. A missing or unreadable sheet must leave
+ // UnitSprite in charge, including with OXCE's eager resource loading enabled.
+-static Surface *turretPicture(RuleFirstPerson::TurretAtlas &atlas)
++const Surface *turretPicture(const RuleFirstPerson &rules)
+ {
++	auto &atlas = rules.turretAtlas();
+ 	if (!atlas.tried)
+ 	{
+ 		atlas.tried = true;
+@@ -1079,9 +1080,9 @@ static Surface *turretPicture(RuleFirstPerson::TurretAtlas &atlas)
+ 
+ // Inset outlines need the same choice as the camera. Sheet names alone can
+ // collide across mods (OBLITERATOR is a disc in XCF and infantry in 40k).
+-static const RuleFirstPerson::TurretSprite *eyeLevelArt(const SavedBattleGame *save, const BattleUnit *unit)
++static const RuleFirstPerson::TurretSprite *eyeLevelArt(const SavedBattleGame *save, const BattleUnit *unit, bool preview = false)
+ {
+-	if (Options::fpsVoxelUnits) return nullptr;
++	if (!preview && Options::fpsVoxelUnits) return nullptr;
+ 	const auto &rules = save->getMod()->getFirstPerson();
+ 	if (!rules.isEnabled()) return nullptr;
+ 	const Armor *armor = unit->getArmor();
+@@ -1099,9 +1100,9 @@ static const RuleFirstPerson::TurretSprite *eyeLevelArt(const SavedBattleGame *s
+  * One composition for the first-person picture, its outline and reflections.
+  * The atlas uses battle palette indices with transparent zero, just like UnitSprite.
+  */
+-bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int rotation, Surface &buffer)
++bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int rotation, Surface &buffer, int previewPhase)
+ {
+-	const auto *art = eyeLevelArt(save, unit);
++	const auto *art = eyeLevelArt(save, unit, previewPhase >= 0);
+ 	if (!art) return false;
+ 	const auto &rules = save->getMod()->getFirstPerson();
+ 	const int type = unit->getTurretType();
+@@ -1109,15 +1110,15 @@ bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int ro
+ 	// when the chassis moves, never when the turret alone turns.
+ 	int body = art->body;
+ 	if (unit->getOriginalMovementType() == MT_FLY && !art->hover.empty())
+-		body = art->hover[save->getAnimFrame() % art->hover.size()];
+-	else if (!art->walk.empty())
+-		body = art->walk[unit->getWalkingPhase() % art->walk.size()];
++		body = art->hover[(previewPhase >= 0 ? previewPhase : save->getAnimFrame()) % art->hover.size()];
++	else if (!art->walk.empty() && (previewPhase >= 0 ? previewPhase > 0 : unit->getStatus() == STATUS_WALKING))
++		body = art->walk[(previewPhase >= 0 ? previewPhase - 1 : unit->getWalkingPhase()) % art->walk.size()];
+ 	const bool mounted = !art->mounts.empty();
+ 	const int mount = mounted ? art->mounts[type] : -1;
+ 	// The outer sixteen rows on either side of the art are always transparent.
+ 	// Store the middle strip once per hull / turret, never their combinations.
+ 	constexpr int width = SpriteBufferSize, height = 32, firstRow = (SpriteBufferSize - height) / 2;
+-	const Surface *atlas = turretPicture(rules.turretAtlas());
++	const Surface *atlas = turretPicture(rules);
+ 	if (!atlas || atlas->getWidth() != width * 8 || atlas->getHeight() % height != 0
+ 		|| body < 0 || std::max(body, mount) >= atlas->getHeight() / height) return false;
+ 
+diff --git a/src/FirstPerson/FirstPersonSpriteHits.h b/src/FirstPerson/FirstPersonSpriteHits.h
+index d3ca12eb0..f4c9116de 100644
+--- a/src/FirstPerson/FirstPersonSpriteHits.h
++++ b/src/FirstPerson/FirstPersonSpriteHits.h
+@@ -59,12 +59,15 @@ class BattleUnit;
+ class SavedBattleGame;
+ class FirstPersonView;
+ class Surface;
++class RuleFirstPerson;
+ 
+ namespace FirstPerson
+ {
++const Surface *turretPicture(const RuleFirstPerson &rules);
+ 
+ /// Compose eye-level art in a cleared sprite buffer. False keeps the normal UnitSprite path.
+-bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int rotation, Surface &buffer);
++/// The viewer can request idle (0) or a step (1-8). Gameplay always uses the live pose (-1).
++bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int rotation, Surface &buffer, int previewPhase = -1);
+ 
+ /**
+  * A unit's picture as a line of fire tests it (setting "Realistic hitboxes"): a flat card in
+diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
+index 5eaaf7bde..e58212c33 100644
+--- a/src/FirstPerson/OptionsFirstPersonState.cpp
++++ b/src/FirstPerson/OptionsFirstPersonState.cpp
+@@ -46,6 +46,7 @@
+  * the first-person mode is switched and its keys are set.
+  */
+ #include "OptionsFirstPersonState.h"
++#include "SpriteLibrary.h"
+ #include "FirstPersonController.h"
+ #include <cstring>
+ #include <algorithm>
+@@ -1047,12 +1048,20 @@ const char *const IsoMouseRows[][2] = {
+ const int IsoMouseRowCount = (int)(sizeof(IsoMouseRows) / sizeof(IsoMouseRows[0]));
+ }
+ 
++constexpr int ViewerRow = -2 - IsoMouseRowCount;
++
+ void OptionsFirstPersonState::updateList()
+ {
+ 	_lstOptions->clearList();
+ 	_rowOptions.clear();
+ 	_selectedKey = -1;
+ 	_selKey = nullptr;
++	if (!_searching && _owner == _btnAdvanced)
++	{
++		_lstOptions->addRow(2, tr("STR_FPS_SPRITE_VIEWER").c_str(), ">");
++		_lstOptions->setRowColor(_lstOptions->getLastRowIndex(), _lstOptions->getSecondaryColor());
++		_rowOptions.push_back(ViewerRow);
++	}
+ 	// A search on: the rows of the pool that have every word typed (see searchMatches), under their headings.
+ 	if (_searching)
+ 	{
+@@ -1191,6 +1200,11 @@ void OptionsFirstPersonState::lstOptionsClick(Action *action)
+ 	}
+ 	// Find the option clicked on (none for the heading).
+ 	const int row = _lstOptions->getSelectedRow();
++	if (row >= 0 && row < (int)_rowOptions.size() && _rowOptions[row] == ViewerRow)
++	{
++		_game->pushState(makeSpriteViewer());
++		return;
++	}
+ 	bool isKey = false;
+ 	OptionInfo *option = getEntry(row, &isKey);
+ 	if (!option)
+@@ -1782,6 +1796,7 @@ void OptionsFirstPersonState::lstOptionsMouseOver(Action *)
+ 	// (a row of the free camera's mouse: its own description, see IsoMouseRows)
+ 	const int hoveredRow = (int)_lstOptions->getSelectedRow();
+ 	const int mouseRow = hoveredRow >= 0 && hoveredRow < (int)_rowOptions.size() ? -2 - _rowOptions[hoveredRow] : -1;
++	if (mouseRow == IsoMouseRowCount) tooltip = tr("STR_FPS_SPRITE_VIEWER_DESC");
+ 	if (!option && mouseRow >= 0 && mouseRow < IsoMouseRowCount)
+ 	{
+ 		tooltip = tr(std::string(IsoMouseRows[mouseRow][0]) + "_DESC");
+diff --git a/src/FirstPerson/RuleFirstPerson.h b/src/FirstPerson/RuleFirstPerson.h
+index c23f7a360..63a64099e 100644
+--- a/src/FirstPerson/RuleFirstPerson.h
++++ b/src/FirstPerson/RuleFirstPerson.h
+@@ -221,6 +221,7 @@ public:
+ 		bool tried = false;
+ 	};
+ 	TurretAtlas &turretAtlas() const { return _turretAtlas; }
++	const auto &turretSprites() const { return _turretSprites; }
+ 	const TurretSprite *turretSprite(const std::string &sheet, const std::string &armor = {}) const
+ 	{
+ 		const auto it = _turretSprites.find(sheet);
+diff --git a/tools/ci/iso_display_smoke.cpp b/tools/ci/iso_display_smoke.cpp
+index 5cb5cca69..9d8536df5 100644
+--- a/tools/ci/iso_display_smoke.cpp
++++ b/tools/ci/iso_display_smoke.cpp
+@@ -14,6 +14,8 @@
+ // Run with check_iso_display.py after building the patched engine.
+ #include "FirstPerson/FirstPersonView.h"
+ #include "FirstPerson/FirstPersonSpriteHits.h"
++#include "FirstPerson/SpriteLibrary.h"
++#include "Engine/RNG.h"
+ #include "FirstPerson/FirstPersonVoxelUnits.h"
+ #include "FirstPerson/FirstPersonWalkCycle.h"
+ #include "FirstPerson/FirstPersonVoxelTraits.h"
+@@ -3536,6 +3538,10 @@ struct TestSpriteScripts { friend auto member(TestSpriteScripts); };
+ template struct AutoAccess<TestSpriteScripts, &Armor::_battleUnitScripts>;
+ struct TestRoutine { friend auto member(TestRoutine); };
+ template struct AutoAccess<TestRoutine, &Armor::_drawingRoutine>;
++struct TestSpriteStatus { friend auto member(TestSpriteStatus); };
++template struct AutoAccess<TestSpriteStatus, &BattleUnit::_status>;
++struct TestStride { friend auto member(TestStride); };
++template struct AutoAccess<TestStride, &BattleUnit::_walkPhase>;
+ struct TestTurret { friend auto member(TestTurret); };
+ template struct AutoAccess<TestTurret, &BattleUnit::_directionTurret>;
+ 
+@@ -3634,6 +3640,11 @@ static void checkCameraAtlas(const std::string &rulesPath)
+ 		}
+ 	};
+ 	checkSheets(root);
++	const auto *sentinel = table.turretSprite("ADEPTASSENTINEL_HBOLTER.PCK");
++	require(sentinel && sentinel->size == 2 && sentinel->walk.size() == 8,
++		"Missing Sentinel walking cycle");
++	for (int i = 0; i < 8; ++i)
++		require(sentinel->walk[i] == sentinel->body + 1 + i / 2, "Sentinel lost its two-tick stride");
+ 	const char *drone = "STR_ALIEN_DRONE_ARMOR";
+ 	const auto *gold = table.turretSprite("DRONE.PCK", drone);
+ 	require(gold && !table.turretSprite("DRONE.PCK"), "Alien drone must be armour-specific");
+@@ -3739,6 +3750,7 @@ static void checkTurretSprites()
+ 		"  - {sheet: SHARED.PCK, unit: ONLY_FIELD_GUN, size: 1, body: 0}\n"
+ 		"  - {sheet: CREW.PCK, armor: TEST_ARMOR, size: 1, body: 1}\n"
+ 		"  - {sheet: CREW.PCK, armor: OTHER_ARMOR, size: 1, body: 0}\n"
++		"  - {sheet: WALKER.PCK, size: 1, body: 0, walk: [1, 1, 0, 0]}\n"
+ 		"  - {sheet: SENTRY.PCK, size: 1, body: 0}\n"), "turret atlas");
+ 	const_cast<RuleFirstPerson&>(mod.getFirstPerson()).load(atlasRules);
+ 	const bool voxels = Options::fpsVoxelUnits;
+@@ -3755,6 +3767,19 @@ static void checkTurretSprites()
+ 		atlas->setPixel(d * 64 + 32, 16, 16 + d);
+ 		atlas->setPixel(d * 64 + 32, 32 + 16, 64 + d);
+ 	}
++	// Inspect the same pixels through the viewer. Editing a cell must never
++	// change the cached sheet used for play.
++	const auto seed = RNG::getSeed();
++	SpriteStudio::Library library(&mod, &language);
++	require(library.entries(SpriteStudio::View::Atlas).size() == 2, "Viewer skipped an atlas layer");
++	for (int dir = 0; dir < 8; ++dir)
++	{
++		auto cell = library.read(SpriteStudio::View::Atlas, 1, dir, 0, true);
++		require(cell.width == 64 && cell.height == 32 && cell.pixels[16*64+32] == 64 + dir, "Bad atlas crop");
++		cell.pixels[16*64+32] = 0;
++		require(atlas->getPixel(dir*64+32, 48) == 64 + dir, "Viewer modified the game atlas");
++	}
++	require(seed == RNG::getSeed(), "Sprite viewer changed gameplay RNG");
+ 	frame.clear();
+ 	unit.*member(TestTurret{}) = 0;
+ 	atlas->setPixel(32, 48, 0);
+@@ -3792,6 +3817,20 @@ static void checkTurretSprites()
+ 	require(draw(-3) && frame.getPixel(32, 32) == 23, "Sentry facing did not wrap");
+ 	Options::fpsVoxelUnits = true;
+ 	require(!draw(0), "Eye-level sprite escaped into voxel mode");
++	// Only the sprite viewer can inspect FPS art with voxel mode enabled.
++	armor.*member(TestSheet{}) = "WALKER.PCK";
++	unit.setTurretType(-1);
++	require(FirstPerson::drawTurretFrame(&save, &unit, 0, frame, 1) && frame.getPixel(32, 32) == 64,
++		"Viewer could not preview the first walking phase");
++	require(Options::fpsVoxelUnits && !draw(0), "Preview changed the selected renderer");
++	Options::fpsVoxelUnits = false;
++	require(draw(0) && frame.getPixel(32, 32) == 16, "Walker stood in mid-stride");
++	unit.*member(TestSpriteStatus{}) = STATUS_WALKING;
++	for (int i = 0; i < 8; ++i)
++	{
++		unit.*member(TestStride{}) = i;
++		require(draw(i) && frame.getPixel(32, 32) == (i % 4 < 2 ? 64 : 16) + i, "Wrong walking frame");
++	}
+ 	Options::fpsVoxelUnits = voxels;
+ 	std::cout << "TURRET_SPRITES_OK independent and integrated turrets, eight views and facings\n";
+ }
