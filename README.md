@@ -8,7 +8,7 @@ OXCE3Dspriter is a standalone sprite, item and terrain editor for **OpenXcom Ext
 
 *ROSIGMA · A Sentinel on the second tick of its walk. Switch views without losing the pose.*
 
-**[New in 1.3.0](docs/v1.3.0.md)** · The [Terrain tab](#terrain-in-130) lets you play a door animation, line up adjoining walls and compare an intact tile with the rubble it leaves behind.
+**[New in 1.3.1](docs/v1.3.1.md)** · Open [Parts](#edit-a-unit-piece-by-piece) to paint one arm, follow it through a walk cycle and see the whole unit move as you work.
 
 [Get started](#get-started) · [Find a frame](#find-and-fix-a-frame) · [Parts](#edit-a-unit-piece-by-piece) · [Items and weapons](#items-and-weapons) · [Large units and hitboxes](#large-units-and-hitboxes) · [Terrain](#terrain-in-130) · [Save and export](#save-and-export)
 
@@ -39,13 +39,13 @@ Unpack the complete archive. You need your own copy of **UFO: Enemy Unknown** or
 
 ### Edit a unit piece by piece
 
-**Available on main after 1.3.0.** Open **Units → Walk** and press **D** for **Parts**. Choose an arm, the torso or the legs on the left. Paint the source frame while the assembled unit updates below the list. Turn with **Left / Right** or play with **Space**. Spriter follows the same arm even when it passes behind the body.
+Open **Units → Walk** and press **D** for **Parts**. Choose an arm, the torso or the legs on the left. Paint the source frame while the assembled unit updates below the list. Turn with **Left / Right** or play with **Space**. Spriter follows the same arm even when it passes behind the body.
 
 ![TFTD aquanaut with Right arm selected in the parts list, a stippled guide on the canvas and the assembled walker below](docs/parts.png)
 
 *Terror From the Deep · The solid green glove belongs to right arm frame 121. The dotted body is a guide and stays out of the exported pixels.*
 
-[Editing parts and shared frames](docs/guide.md#edit-parts-in-context) · In the [1.3.0 release](https://github.com/b0realis/OXCE3Dspriter/releases/tag/v1.3.0), use **L → Edit source** and **R** to check the assembled pose.
+Press **R** to return to the pose. Use **L → Count uses** to see which poses share the frame before you change it. [Editing parts and shared frames](docs/guide.md#edit-parts-in-context)
 
 ### Start from the whole sheet
 
@@ -176,4 +176,4 @@ When [reporting a problem](https://github.com/b0realis/OXCE3Dspriter/issues), in
 
 Built on OpenXcom, OpenXcom Extended and [OXCE3D](https://github.com/b0realis/OXCE3D). Thank you to the mod authors and players who helped spot missing poses, mismatched weapons and awkward animation. Thanks to bohemond-of-antioch for [UnitSpriteStudio](https://github.com/bohemond-of-antioch/OpenXcom-UnitSpriteStudio), a useful reference for the authoring workflow. Original games and third-party mod packages are supplied by the player.
 
-[GNU GPL version 3 or later](LICENSE) · [1.3.0 release notes](docs/v1.3.0.md) · [1.2.0 release notes](docs/v1.2.0.md)
+[GNU GPL version 3 or later](LICENSE) · [1.3.1 release notes](docs/v1.3.1.md) · [1.3.0 release notes](docs/v1.3.0.md) · [1.2.0 release notes](docs/v1.2.0.md)

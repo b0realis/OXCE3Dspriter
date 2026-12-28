@@ -254,7 +254,7 @@ In **Units** or **Guns**, press **L** for the resolved draw order, source paths,
 
 ### Edit parts in context
 
-**Development builds after 1.3.0** include a **Parts** workspace. Try adjusting a sleeve while the soldier walks.
+In **Parts**, you can work on a single source frame while watching the assembled unit. Try adjusting a sleeve while the soldier walks.
 
 1. In **Units**, choose **Walk** and press **D** or click **Parts**. For a particular layer in **Units** or **Guns**, press **L**, select it and choose **Edit parts**.
 2. Choose **Right arm** in the left list. The frame number identifies the cell in the sheet named above the canvas. An asterisk marks an edited cell. Click a row, scroll over the list or use **Up / Down**. A hidden arm is still selectable.

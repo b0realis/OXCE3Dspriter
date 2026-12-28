@@ -258,7 +258,7 @@ index efaf257ce..9b5c5e85b 100644
  
  /**
 diff --git a/src/Engine/Options.cpp b/src/Engine/Options.cpp
-index 522b8f718..6f51fdb5d 100644
+index 522b8f718..5e218a707 100644
 --- a/src/Engine/Options.cpp
 +++ b/src/Engine/Options.cpp
 @@ -789,7 +789,7 @@ static bool showHelp()
@@ -266,7 +266,7 @@ index 522b8f718..6f51fdb5d 100644
  			if (argname == "version")
  			{
 -				std::cout << OPENXCOM_VERSION_SHORT << OPENXCOM_VERSION_GIT << std::endl;
-+				std::cout << "OXCE3Dspriter 1.3.0 (OXCE " << OPENXCOM_VERSION_SHORT << OPENXCOM_VERSION_GIT << ")" << std::endl;
++				std::cout << "OXCE3Dspriter 1.3.1 (OXCE " << OPENXCOM_VERSION_SHORT << OPENXCOM_VERSION_GIT << ")" << std::endl;
  #ifdef OX3D_REVISION
  				std::cout << "OpenXcom3D build " OX3D_REVISION << std::endl;
  #endif
