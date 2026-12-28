@@ -36,12 +36,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Check geometry, masks, history and clip boundaries
+      - name: Check geometry, masks, history, clip boundaries and display sizes
         run: |
           c++ -std=c++17 tests/shape.cpp src/SpriteCollision.cpp -o check-shape
           ./check-shape
           c++ -std=c++17 tests/editing.cpp -o check-editing
           ./check-editing
+          c++ -std=c++17 tests/display.cpp -o check-display
+          ./check-display
       - run: python3 prepare.py
       - name: Build editor
         working-directory: build/engine
@@ -83,12 +85,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Check geometry, masks, history and clip boundaries
+      - name: Check geometry, masks, history, clip boundaries and display sizes
         run: |
           c++ -std=c++17 tests/shape.cpp src/SpriteCollision.cpp -o check-shape
           ./check-shape
           c++ -std=c++17 tests/editing.cpp -o check-editing
           ./check-editing
+          c++ -std=c++17 tests/display.cpp -o check-display
+          ./check-display
       - run: python3 prepare.py
       - name: Build universal editor
         working-directory: build/engine

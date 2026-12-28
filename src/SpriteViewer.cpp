@@ -20,6 +20,7 @@
 #include <exception>
 #ifdef SPRITER_TEST_AUTHORING
 #include "../Mod/Unit.h"
+#include "../Engine/Screen.h"
 #include <cstdio>
 #include <cstdlib>
 #endif
@@ -31,11 +32,9 @@ namespace SpriteStudio
 using std::to_string;
 
 SpriteViewer::SpriteViewer() :
-	_library(_game->getMod(), _game->getLanguage()), _font(_game->getMod()->getFont("FONT_SMALL")),
-	_w(Options::baseXResolution), _h(Options::baseYResolution), _rail(std::min(190, _w / 4)),
-	_swatch(std::clamp(std::min(_w / 80, (_h - 190) / 16), 4, 10)), _right(_w - 16 * _swatch - 6),
-	_lines((_h - 64) / 10), _canvas{_rail + 3, 44, _right - _rail - 6, _h - 91}
+	_library(_game->getMod(), _game->getLanguage()), _font(_game->getMod()->getFont("FONT_SMALL"))
 {
+	layoutDisplay();
 	_library.observe(_edits);
 	add(_page = new Surface(_w, _h));
 	for (const auto &[name, pal] : _game->getMod()->getPalettes())
@@ -720,8 +719,8 @@ void SpriteViewer::drawCanvas()
 
 void SpriteViewer::draw()
 {
-	if (_menu!=Panel::Closed) { drawPanel(); return; }
 	_buttons.clear();
+	if (_menu!=Panel::Closed) { drawPanel(); return; }
 	_footprint = {};
 	box({0, 0, _w, _h}, _paper);
 	button(2, 2, 37, Atlas, "FPS art", _view == View::Atlas);
@@ -1160,6 +1159,7 @@ void SpriteViewer::handle(Action *action)
 	try
 	{
 		auto &e = *action->getDetails();
+		if (displayEvent(e)) return;
 		if (_menu != Panel::Closed && e.type != SDL_QUIT) panelEvent(action);
 		else dispatch(action);
 	}

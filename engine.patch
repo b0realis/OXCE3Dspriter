@@ -100,15 +100,16 @@ index 82f747b32..07ecddfc2 100644
  } //namespace OpenXcom
 -
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 00da0d581..696f56d3a 100644
+index 00da0d581..70a178f2a 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -523,6 +523,25 @@ if ( OXCE_FIRSTPERSON )
+@@ -523,6 +523,26 @@ if ( OXCE_FIRSTPERSON )
      FirstPerson/FirstPersonVoxelUnits.cpp
      FirstPerson/FirstPersonVr.cpp
      FirstPerson/OptionsFirstPersonState.cpp
 +    FirstPerson/SpriteLibrary.cpp
 +    FirstPerson/SpriteViewer.cpp
++    FirstPerson/SpriteDisplay.cpp
 +    FirstPerson/SpriteCollision.cpp
 +    FirstPerson/SpriteStorage.cpp
 +    FirstPerson/SpriteStage.cpp
@@ -129,7 +130,7 @@ index 00da0d581..696f56d3a 100644
    )
  else ()
    set ( firstperson_src )
-@@ -691,6 +710,7 @@ if (( APPLE AND CREATE_BUNDLE ) OR CPACK_GENERATOR STREQUAL "7Z" )
+@@ -691,6 +711,7 @@ if (( APPLE AND CREATE_BUNDLE ) OR CPACK_GENERATOR STREQUAL "7Z" )
  endif ()
  
  add_executable ( openxcom  ${application_type} ${openxcom_src} ${openxcom_icon} )
@@ -177,9 +178,34 @@ index d5dfa61ff..11b632042 100644
  	}
  }
 diff --git a/src/Engine/Game.cpp b/src/Engine/Game.cpp
-index efaf257ce..7a891f6f4 100644
+index efaf257ce..9b5c5e85b 100644
 --- a/src/Engine/Game.cpp
 +++ b/src/Engine/Game.cpp
+@@ -23,6 +23,7 @@
+ #include <cstdlib>
+ #endif
+ #include "../FirstPerson/FirstPersonApi.h"
++#include "../FirstPerson/SpriteDisplay.h"
+ #include "../resource.h"
+ #include <algorithm>
+ #include <cmath>
+@@ -92,6 +93,7 @@ Game::Game(const std::string &title) : _screen(0), _cursor(0), _lang(0), _save(0
+ 		throw Exception(SDL_GetError());
+ 	}
+ 	Log(LOG_INFO) << "SDL initialized successfully.";
++	SpriteStudio::startDisplay();
+ 
+ 	// Initialize SDL_mixer
+ 	initAudio();
+@@ -167,8 +169,6 @@ void Game::run()
+ 	enum ApplicationState { RUNNING = 0, SLOWED = 1, PAUSED = 2 } runningState = RUNNING;
+ 	static const ApplicationState kbFocusRun[4] = { RUNNING, RUNNING, SLOWED, PAUSED };
+ 	static const ApplicationState stateRun[4] = { SLOWED, PAUSED, PAUSED, PAUSED };
+-	// this will avoid processing SDL's resize event on startup, workaround for the heap allocation error it causes.
+-	bool startupEvent = Options::allowResize;
+ 	Uint32 lastMouseMoveEvent = 0;
+ 	Sint16 xrel = 0;
+ 	Sint16 yrel = 0;
 @@ -212,7 +212,11 @@ void Game::run()
  			switch (_event.type)
  			{
@@ -193,6 +219,43 @@ index efaf257ce..7a891f6f4 100644
  					break;
  				case SDL_ACTIVEEVENT:
  					// An event other than SDL_APPMOUSEFOCUS change happened.
+@@ -250,25 +254,9 @@ void Game::run()
+ 					}
+ 					break;
+ 				case SDL_VIDEORESIZE:
+-					if (Options::allowResize)
+ 					{
+-						if (!startupEvent)
+-						{
+-							Options::newDisplayWidth = Options::displayWidth = std::max(Screen::ORIGINAL_WIDTH, _event.resize.w);
+-							Options::newDisplayHeight = Options::displayHeight = std::max(Screen::ORIGINAL_HEIGHT, _event.resize.h);
+-							int dX = 0, dY = 0;
+-							Screen::updateScale(Options::battlescapeScale, Options::baseXBattlescape, Options::baseYBattlescape, false);
+-							Screen::updateScale(Options::geoscapeScale, Options::baseXGeoscape, Options::baseYGeoscape, false);
+-							for (auto* state : _states)
+-							{
+-								state->resize(dX, dY);
+-							}
+-							_screen->resetDisplay();
+-						}
+-						else
+-						{
+-							startupEvent = false;
+-						}
++						Action resize(&_event, 1, 1, 0, 0);
++						_states.back()->handle(&resize);
+ 					}
+ 					break;
+ 				case SDL_MOUSEMOTION:
+@@ -412,7 +400,7 @@ void Game::run()
+ 		}
+ 	}
+ 
+-	Options::save();
++	SpriteStudio::saveDisplay();
+ }
+ 
+ /**
 diff --git a/src/Engine/Options.cpp b/src/Engine/Options.cpp
 index 522b8f718..6f51fdb5d 100644
 --- a/src/Engine/Options.cpp
@@ -271,6 +334,24 @@ index 522b8f718..6f51fdb5d 100644
  	return true;
  }
  
+diff --git a/src/Engine/Screen.cpp b/src/Engine/Screen.cpp
+index b0dae0a82..b2f344302 100644
+--- a/src/Engine/Screen.cpp
++++ b/src/Engine/Screen.cpp
+@@ -165,12 +165,7 @@ void Screen::handle(Action *action)
+ 		}
+ 	}
+ 
+-	if (action->getDetails()->type == SDL_KEYDOWN && action->getDetails()->key.keysym.sym == SDLK_RETURN && (SDL_GetModState() & KMOD_ALT) != 0)
+-	{
+-		Options::fullscreen = !Options::fullscreen;
+-		resetDisplay();
+-	}
+-	else if (action->getDetails()->type == SDL_KEYDOWN && action->getDetails()->key.keysym.sym == Options::keyScreenshot)
++	if (action->getDetails()->type == SDL_KEYDOWN && action->getDetails()->key.keysym.sym == Options::keyScreenshot)
+ 	{
+ 		std::ostringstream ss;
+ 		int i = 0;
 diff --git a/src/Engine/SurfaceSet.cpp b/src/Engine/SurfaceSet.cpp
 index c7cd049fe..a56d0e100 100644
 --- a/src/Engine/SurfaceSet.cpp
@@ -510,10 +591,18 @@ index f04b89ba3..6c2294f97 100644
  	for (int i = 0; i < 121; ++i)
  	{
 diff --git a/src/main.cpp b/src/main.cpp
-index a0e818b51..1a7d1efa4 100644
+index a0e818b51..3764a45c2 100644
 --- a/src/main.cpp
 +++ b/src/main.cpp
-@@ -27,7 +27,9 @@
+@@ -17,6 +17,7 @@
+  * along with OpenXcom.  If not, see <http://www.gnu.org/licenses/>.
+  */
+ #include <sstream>
++#include <cstdlib>
+ #include <exception>
+ #include <cassert>
+ #include "version.h"
+@@ -27,7 +28,9 @@
  #include "Engine/Game.h"
  #include "Engine/Options.h"
  #include "Engine/FileMap.h"
@@ -524,7 +613,7 @@ index a0e818b51..1a7d1efa4 100644
  #include "FirstPerson/FirstPersonApi.h"
  
  /** @mainpage
-@@ -121,30 +123,24 @@ int main(int argc, char *argv[])
+@@ -121,30 +124,24 @@ int main(int argc, char *argv[])
  	CrossPlatform::processArgs(argc, argv);
  	if (!Options::init())
  		return EXIT_SUCCESS;
@@ -532,18 +621,17 @@ index a0e818b51..1a7d1efa4 100644
 -	title << "OpenXcom " << OPENXCOM_VERSION_SHORT << OPENXCOM_VERSION_GIT;
 -#ifndef OXCE_NO_FIRSTPERSON
 -	title << " - OpenXcom3D"; // the first-person add-on build
--#endif
++	// Only the editor runs here. It has no campaign, main menu or strategic state.
++	Options::mute = true;
++#ifdef __APPLE__
++	// Use desktop fullscreen. macOS Spaces can stall SDL during a mode switch
++	// and consume the resize event needed to restore the editor layout.
++	setenv("SDL_VIDEO_MAC_FULLSCREEN_SPACES", "0", 0);
+ #endif
 -	Options::baseXResolution = Options::displayWidth;
 -	Options::baseYResolution = Options::displayHeight;
 -
 -	game = new Game(title.str());
-+	// Only the editor runs here. It has no campaign, main menu or strategic state.
-+	Options::mute = true;
-+	Options::fullscreen = Options::useOpenGL = false;
-+	Options::displayWidth = std::max(960, Options::displayWidth);
-+	Options::displayHeight = std::max(600, Options::displayHeight);
-+	Options::baseXResolution = Options::displayWidth / 2;
-+	Options::baseYResolution = Options::displayHeight / 2;
 +	game = new Game("OXCE3Dspriter");
  	State::setGamePtr(game);
 -	game->setState(new StartState);

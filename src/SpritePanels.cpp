@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "SpriteViewer.h"
 #include "../Engine/Action.h"
+#include "../Engine/Options.h"
 #include "../Engine/Surface.h"
 #include <stdexcept>
 
@@ -226,7 +227,22 @@ void SpriteViewer::drawPanel()
 			to_string(_tints.size())+" palettes"+(doc.fits() ? "   + document" : ""),_white);
 		line(166,"Open session.spriter to resume with the same profile.",_muted);
 		line(190,"Output folder",_accent);
-		text(x,y+204,w,exports().u8string(),_white,true);
+		line(204,exports().u8string(),_white);
+		{
+			const bool full=Options::fullscreen;
+			const Size current{Options::displayWidth,Options::displayHeight};
+			auto label=[](Size s){ return to_string(s.w)+"x"+to_string(s.h); };
+			line(220,"Display   "+label(current),_accent);
+			add(128,219,95,"Fit screen   F10",[this]{fitDisplay();});
+			add(227,219,108,full ? "Window   F11" : "Fullscreen   F11",[this]{toggleFullscreen();},full);
+			int i=0;
+			for (Size size:WindowSizes)
+			{
+				if (!(size==fitted(size))) continue;
+				add(i%5*(w/5),232+i/5*13,w/5-3,label(size),[this,size]{setDisplay(size,false);},!full && size==current);
+				++i;
+			}
+		}
 		break;
 	case Panel::Open:
 		line(22,_folder.u8string(),_muted);

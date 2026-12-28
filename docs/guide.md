@@ -2,6 +2,19 @@
 
 [Overview](../README.md) · [Build instructions](build.md)
 
+## Window and fullscreen
+
+Spriter starts in a resizable window up to 1280×800, leaving space for the desktop controls. Drag an edge or corner to change the size. The canvas and panels adapt while you work.
+
+| Action | Control |
+| --- | --- |
+| Recover a window that is too big, even with a dialog open | **F10** or **File → Display → Fit screen** |
+| Pick a window size | Open **File**. Under **Display**, choose a size that fits this desktop. |
+| Toggle fullscreen and return to the last window size | **F11**, **Alt+Enter** or the fullscreen button in **File** |
+| Toggle fullscreen on Mac | **Option+Return** or **Control+Command+F**. If the function keys control sound, hold **Fn** for F10 or F11. |
+
+The editor remembers the window dimensions and fullscreen choice on normal exit in `spriter-display.cfg` in the user folder. Your game’s `options.cfg` stays unchanged. After switching to a smaller monitor, relaunch to fit the saved size to the new desktop. To reset the editor’s display preferences, close Spriter and remove only `spriter-display.cfg`.
+
 ## Using your mod profile
 
 Spriter reads the same mod IDs, load order, dependencies and virtual resource paths as the pinned OXCE3D engine. The user directory normally contains `UFO/` or `TFTD/`, `mods/` and `options.cfg`. A profile can have both games. Copying saves is unnecessary. The profile must be writable for the log, backups and exports.

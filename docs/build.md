@@ -31,11 +31,12 @@ Look in `dist/`. The package step copies the editor, runtime libraries, common a
 
 ### Standalone tests
 
-The first test covers template bits, four-tile part order, inherited dimensions and armour rules. The second covers effect masks, frame movement, session history and loop boundaries. Both run without the engine or game data.
+The first test covers template bits, four-tile part order, inherited dimensions and armour rules. The second covers effect masks, frame movement, session history and loop boundaries. The third checks display fitting and scaling across desktop sizes and aspect ratios. All three run without the engine or game data.
 
 ```sh
 c++ -std=c++17 tests/shape.cpp src/SpriteCollision.cpp -o check-shape && ./check-shape
 c++ -std=c++17 tests/editing.cpp -o check-editing && ./check-editing
+c++ -std=c++17 tests/display.cpp -o check-display && ./check-display
 ```
 
 ### Opt-in authoring smoke test
@@ -55,7 +56,7 @@ SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$bin/OXCE3Dspriter" \
   -data "$bin/" -user "$profile/" -cfg "$profile/"
 ```
 
-Check for `PASS Spriter authoring round trip` and exit code zero. Set `SPRITER_AUDIT=1` for the optional full-profile walk, death, four-tile and held-item scan. Read the audit counts separately. Missing mod art is reported and the scan continues. Build packages from a separate normal preparation without the test flag. No game files or mod archives belong in the repository.
+Check for `PASS Spriter authoring round trip` and exit code zero. Set `SPRITER_DISPLAY=1` to exercise window resizing, scaled clicks, fullscreen, dialog text and recovery. It writes `spriter-display.cfg` in the disposable profile. Omit `SDL_VIDEODRIVER=dummy` to exercise a real desktop. Set `SPRITER_AUDIT=1` for the optional full-profile walk, death, four-tile and held-item scan. Read the audit counts separately. Missing mod art is reported and the scan continues. Build packages from a separate normal preparation without the test flag. No game files or mod archives belong in the repository.
 
 ### Image and terrain checks
 

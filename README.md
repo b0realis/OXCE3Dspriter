@@ -22,6 +22,8 @@ Unpack the complete archive. You need your own copy of **UFO: Enemy Unknown** or
 | Linux x86-64 | Put `UFO` or `TFTD` inside `user/` and run `./spriter.sh`. Requires glibc 2.34 or newer. |
 | macOS 11+, Apple silicon and Intel | Open `OXCE3Dspriter.app`. It looks for game data in `~/Library/Application Support/OpenXcom3D/`, then `~/Library/Application Support/OpenXcom/`. |
 
+**Window too large?** Press **F10** to fit it to your desktop. Drag an edge to resize, or open **File → Display** to pick a size. **F11** toggles fullscreen. On a Mac you can also press **Option+Return**. [Window controls](docs/guide.md#window-and-fullscreen)
+
 **Already playing with mods?** Point `SPRITER_USER` at your existing user folder. If `options.cfg` lives elsewhere, set `SPRITER_CFG` to its directory. Spriter reads the enabled mods in load order. Restart it after changing the list. You can leave your saves where they are.
 
 [Profile instructions for Windows Setup, portable ZIPs, Linux AppImage and macOS](docs/guide.md#using-your-mod-profile)

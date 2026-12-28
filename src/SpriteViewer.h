@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "SpriteSession.h"
+#include "SpriteDisplay.h"
 #include "SpriteStage.h"
 #include "SpriteTools.h"
 #include "../Engine/State.h"
@@ -25,8 +26,13 @@ class SpriteViewer final : public State
 	View _view = View::Atlas;
 	const Font *_font;
 	Surface *_page;
-	const int _w, _h, _rail, _swatch, _right, _lines;
-	const Rect _canvas;
+	int _w, _h, _rail, _swatch, _right, _lines;
+	Rect _canvas;
+	void layoutDisplay();
+	void fitDisplay();
+	void toggleFullscreen();
+	void setDisplay(Size size,bool fullscreen);
+	bool displayEvent(const SDL_Event &event);
 	struct Button { Rect box; Tool tool; };
 	std::vector<Button> _buttons;
 	std::vector<int> _matches;

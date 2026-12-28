@@ -5,6 +5,71 @@
 	auto require=[](bool pass,const char *label) {
 		if (!pass) throw std::runtime_error(std::string("Spriter test failed: ")+label);
 	};
+	if (std::getenv("SPRITER_DISPLAY"))
+	{
+		auto screen=_game->getScreen();
+		auto size=[&]{return Size{screen->getWidth(),screen->getHeight()};};
+		auto send=[&](SDL_Event &event) {
+			Action action(&event,screen->getXScale(),screen->getYScale(),0,0);
+			handle(&action);
+			require(_w>=480 && _h>=300 && _page->getWidth()==_w && _page->getHeight()==_h,"editor bounds");
+			require(editorSize(size())==Size{_w,_h},"page matches video mode");
+			blit();
+			screen->flip();
+		};
+		auto press=[&](SDLKey key,SDLMod mod=KMOD_NONE) {
+			SDL_Event event{}; event.type=SDL_KEYDOWN;
+			event.key.keysym.sym=key; event.key.keysym.mod=mod;
+			send(event);
+		};
+		auto resize=[&](int w,int h) {
+			SDL_Event event{}; event.type=SDL_VIDEORESIZE;
+			event.resize.w=w; event.resize.h=h;
+			send(event);
+		};
+		auto click=[&](int x,int y) {
+			SDL_Event event{}; event.type=SDL_MOUSEBUTTONDOWN;
+			event.button.button=SDL_BUTTON_LEFT;
+			event.button.x=Uint16(x*screen->getXScale()); event.button.y=Uint16(y*screen->getYScale());
+			send(event);
+		};
+		std::fprintf(stderr,"Start %dx%d full=%d\n",size().w,size().h,int(Options::fullscreen));
+		const auto before=key();
+		const auto pixels=_pic.pixels;
+		press(SDLK_F10);
+		require(!Options::fullscreen && size()==fitted({1280,800}),"desktop fit");
+		resize(20,10); require(size()==Size{480,300},"minimum size");
+		resize(0,0); require(size()==Size{480,300},"minimized");
+		resize(511,711); require(size()==Size{511,711},"portrait");
+		resize(883,527); require(size()==Size{883,527},"odd dimensions");
+		click(230,6);
+		require(_menu==Panel::Files,"scaled File hit target");
+		press(SDLK_F11);
+		require(Options::fullscreen && (SDL_GetVideoSurface()->flags&SDL_FULLSCREEN),"fullscreen");
+		resize(800,500);
+		press(SDLK_RETURN,KMOD_LALT);
+		require(_menu==Panel::Files && !Options::fullscreen && size()==Size{883,527},"restore window");
+		if (fitted({800,500})==Size{800,500})
+		{
+			const int width=std::min(552,_w-24);
+			click((_w-width)/2+width/5+5,std::max(4,(_h-288)/2)+236);
+			require(size()==Size{800,500},"File preset");
+		}
+		press(SDLK_ESCAPE);
+		require(_menu==Panel::Closed && key()==before && _pic.pixels==pixels,"same artwork");
+		show(Panel::Open);
+		_path="test-pending.png";
+		resize(640,400);
+		press(SDLK_f,SDLMod(KMOD_LCTRL|KMOD_LMETA));
+		require(Options::fullscreen && _field==&_path && _path=="test-pending.png","keep text entry");
+		press(SDLK_F11);
+		press(SDLK_ESCAPE);
+		press(SDLK_F11);
+		press(SDLK_F10);
+		require(!Options::fullscreen && size()==fitted({1280,800}),"recover window");
+		saveDisplay();
+		std::fprintf(stderr,"PASS Spriter display %dx%d\n",size().w,size().h);
+	}
 	if (std::getenv("SPRITER_TERRAIN"))
 	{
 		auto click=[&](int x,int y) {
