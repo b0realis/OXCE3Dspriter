@@ -1,154 +1,167 @@
 # OXCE3Dspriter
 
-A standalone item and indexed-colour sprite editor for OpenXcom Extended and OpenXcom3D. Step through a Sentinel’s walk, watch a rifle round leave the muzzle, or find the frame where a falling unit loses a limb. Pause, paint a pixel and play the sequence again. Build an eight-facing HandOb or edit a four-tile vehicle while watching the assembled result.
+**[Download the latest release](https://github.com/b0realis/OXCE3Dspriter/releases/latest)** · [Artist’s guide](docs/guide.md) · [Build from source](docs/build.md) · [Report a problem](https://github.com/b0realis/OXCE3Dspriter/issues)
 
-**[Download the latest release](https://github.com/b0realis/OXCE3Dspriter/releases/latest)** · [Artist’s guide](docs/guide.md) · [Build from source](docs/build.md)
+OXCE3Dspriter is a standalone sprite, item and terrain editor for **OpenXcom Extended** and **OpenXcom3D**. Load your campaign’s mods, pause a walk or a rifle shot, and trace the picture back to the exact frame that drew it. Paint a correction and replay the same moment in Classic ISO, 3DIso or FPS.
 
-![A ROSIGMA Sentinel on the eye-level preview stage, with the walk cycle selected and the campaign palette on the right](docs/spriter.png)
+![A ROSIGMA Sentinel mid-stride in the FPS preview, with the unit list on the left and the campaign palette on the right](docs/spriter.png)
 
-*ROSIGMA · A Sentinel in FPS view, on the second tick of its walk.*
+*ROSIGMA · A Sentinel on the second tick of its walk. Switch views without losing the pose.*
 
-## First launch
+**[New in 1.3.0](docs/v1.3.0.md)** · The [Terrain tab](#terrain-in-130) lets you play a door animation, line up adjoining walls and compare an intact tile with the rubble it leaves behind.
 
-Unpack the complete archive. You need your own UFO or Terror From the Deep game data. For an existing installation, see [using your mod profile](docs/guide.md#using-your-mod-profile).
+[Get started](#get-started) · [Find a frame](#find-and-fix-a-frame) · [Items and weapons](#items-and-weapons) · [Large units and hitboxes](#large-units-and-hitboxes) · [Terrain](#terrain-in-130) · [Save and export](#save-and-export)
 
-| Platform | Start here |
+## Get started
+
+Unpack the complete archive. You need your own copy of **UFO: Enemy Unknown** or **X-COM: Terror From the Deep**. Spriter starts in its own window, outside the game.
+
+| Platform | First launch |
 | --- | --- |
-| Linux x86-64 | Place the original `UFO` or `TFTD` folder in `user/` and run `./spriter.sh`. |
-| Windows x64 | Place the original game folder in `user\` and double-click `spriter.bat`. |
-| macOS, Apple silicon and Intel | Open `OXCE3Dspriter.app`. The app looks in `~/Library/Application Support/OpenXcom3D/`, then `OpenXcom/`. |
+| Windows x64 | Put the original `UFO` or `TFTD` folder inside `user` and double-click `spriter.bat`. |
+| Linux x86-64 | Put `UFO` or `TFTD` inside `user/` and run `./spriter.sh`. Requires glibc 2.34 or newer. |
+| macOS 11+, Apple silicon and Intel | Open `OXCE3Dspriter.app`. It looks for game data in `~/Library/Application Support/OpenXcom3D/`, then `~/Library/Application Support/OpenXcom/`. |
 
-Spriter opens its own window. There is no game-menu entry. The editor reads the chosen campaign’s active mod list. It keeps edits in memory. **File → Save All** creates a reopenable session. **File → Save As** writes a new indexed PNG or static GIF.
+**Already playing with mods?** Point `SPRITER_USER` at your existing user folder. If `options.cfg` lives elsewhere, set `SPRITER_CFG` to its directory. Spriter reads the enabled mods in load order. Restart it after changing the list. You can leave your saves where they are.
 
-**[New in 1.3.0](docs/v1.3.0.md)** · Play animated terrain, check adjoining tiles and compare a wall with its rubble in Classic, 3DIso or FPS.
+[Profile instructions for Windows Setup, portable ZIPs, Linux AppImage and macOS](docs/guide.md#using-your-mod-profile)
 
-## A quick tour
+## Find and fix a frame
 
-| Tab | What to try |
+1. Open **Units**, press **/**, type part of a name and press **Enter**. Try **A** to cycle through idle, walking, turning, kneeling, aiming, firing, death and burning.
+2. Press **Space** to play or pause. Step with **,** and **.**. Change facing with **Left** and **Right**. Press **V** to switch views or **[** and **]** to orbit in 3DIso.
+3. Press **L** to see the layers. **Ctrl/Cmd+click** a visible part to isolate it, then click again to edit its source. Press **I** for the file, dimensions and palette. **R** returns to the pose.
+4. Right-click a pixel to pick its colour and drag with the left button to paint. Hold **Tab** to compare the original. **Z** undoes an edit, **Y** redoes it and **J** jumps to the next edited picture.
+
+**Choose where the fix belongs.** Painting a composed pose gives you a flat picture of that moment. Editing a source frame changes every pose that uses it. [Inspect layers and selections](docs/guide.md#layers-and-selections)
+
+### Start from the whole sheet
+
+Press **F** or click **Overview**. Hover over a cell to see its frame ID, row, column and source coordinates. Click to edit it. On a unit, press **R** to return to the assembled pose. In **FPS art**, the supplied atlas has 549 rows of eight facings. **Sheets** also shows mod images with their own cell sizes and packed sets with numbered frames.
+
+![Eight Sentinel facings per row in the FPS atlas, with the hovered frame enlarged on the right](docs/overview.png)
+
+*ROSIGMA · The blue outline marks the starting frame. The white outline follows the pointer.*
+
+![X-Piratez MUT_4.png subdivided into 16 columns and 9 rows of 32 by 40 pixel frames](docs/overview-slices.png)
+
+*X-Piratez · Frame 73 starts at pixel (288, 160). The preview lets you identify a small body part before opening the cell.*
+
+Use **B** and **N** to mark the first and last frames of a loop in **Frames**, **Effects** or **Sheets**. Pause and press **O** to see where the previous frame extends past the current one. **M** previews changes across a sequence, including alignment, mirroring, arm swaps and palette adjustments.
+
+![A Sentinel with a dotted outline from the previous facing and an edited frame marked in the strip](docs/review.png)
+
+*ROSIGMA · The blue dots reveal how the foot shifts between facings. The guides stay out of exported artwork.*
+
+[Sheet overview](docs/guide.md#sheet-overview) · [Sequence tools](docs/guide.md#sequence-tools) · [Compare frames](docs/guide.md#compare-frames)
+
+## Items and weapons
+
+An item can have three different pictures. Choose the one you want to change.
+
+| Where it appears | Where to edit it |
 | --- | --- |
-| **FPS art** | Browse all 549 atlas rows and eight facings. Click a thumbnail to examine that direction. |
-| **Units** | Search by unit, armour or sheet. Press **A** to cycle through idle, walk, turn, kneel, aim, fire, death and burning. |
-| **Frames** | See the original pieces of the selected unit’s sheet. **Info** shows the file, dimensions and active palette. |
-| **Effects** | Inspect smoke, fire, explosions, projectiles, impacts, misses, melee and psi effects where defined. |
-| **Sheets** | Explore loaded sprite sets, including mod-specific sequences. Use **B** and **N** to mark a loop. |
-| **Guns** | Select a unit first, then choose a weapon. Step through raising, firing, projectile travel, impact and recovery. |
-| **Items** | Press **K** to edit item rules, create an item or paint its equipment picture. Search by name or ID. |
-| **HandObs** | Browse held items, paint eight facings and check the grip on an equipped soldier. |
-| **2x2** | Filter large units, edit individual hull tiles and inspect the whole vehicle or creature. |
+| Equipment screen and inventory | **Items → Inventory art** edits the `BIGOBS.PCK` picture. Start blank or use **Copy art** and **Paste art** to adapt another item’s design. |
+| In a soldier’s hands | **HandObs** edits the eight directional drawings. Choose a soldier in **Units** first, then check both hands while standing, aiming or kneeling. |
+| On the ground | Use the **Floor** link in **Items** to inspect the referenced floor sprite where available. |
 
-**Space** plays or pauses. **,** and **.** step through the animation. **V** switches between Pixels, Classic ISO, 3DIso and FPS. **[** and **]** orbit the 3DIso stage. Equipment pictures have their own slot and hand previews.
+![A TFTD Gauss Rifle with a cyan measuring grid, separate inventory slots and previews at left](docs/grid.png)
 
-Press **G** on any sprite canvas for the [pixel ruler](docs/guide.md#pixel-ruler). **Shift+G** opens the spacing, colour, opacity and number controls. For equipment, **Slot grid** stays on a separate switch and uses the game's 16×16 inventory cells. You can show either guide, both or neither.
+*Terror From the Deep · A 4×2 pixel ruler over a Gauss Rifle. The separate 16×16 slot grid shows how much inventory space the weapon occupies.*
 
-### Find a sprite on the whole sheet
-
-Press **F** or click **Overview** above the canvas. Hover to read the frame number and source coordinates. **Click a cell to edit it** or press **Esc** to return. The [sheet guide](docs/guide.md#sheet-overview) explains how mod images, packed sets and shared frame numbers work.
-
-![The Sentinel walk cycle in the FPS atlas, with eight columns for the eight directions](docs/overview.png)
-
-*The Sentinel’s eight directions sit side by side. The blue outline marks the frame you opened and the white outline follows the pointer.*
-
-### Try a door in its wall
-
-Open **Terrain**. Pick a set and select **Doors**. Press **Space** to play, **Join** to add neighbouring tiles and **Compare** to check what remains after a hit. **Paint frame** opens the exact source picture. Check the collision volume and export edited MCD rules from the same tab.
-
-![A barn doorway in 3DIso beside the same wall with the door destroyed](docs/terrain-barn.png)
-
-*UFO · BARN record 17 between two wall sections. The destroyed view follows record 25. [Try this setup](docs/guide.md#terrain-workbench).*
-
-![A sliding UFO door with a wall on each side and eight animation slots](docs/terrain-ufo.png)
-
-*UFO · U_WALL02 in FPS. The opening is partway through its animation. Click any slot to inspect a frame.*
-
-### Paint a screen or a terrain tile
-
-In **Sheets**, click **Images** for single pictures such as inventory portraits, backgrounds and interface art. Click **Terrain** for tiles, walls, doors and scenery. Click the active filter again to see every set.
-
-![Forest terrain shown in the sheet browser with a magnified tree beside the grid](docs/terrain.png)
-
-*FOREST.PCK · Hover over a tree to inspect it at a larger size. Click to paint. **File → Mod / Apply** writes a new terrain pair with all 59 frames in their original order. See [terrain and image exports](docs/guide.md#screens-and-terrain).*
-
-### Edit an item and its equipment picture
-
-Choose **Items → Inventory art**. Start with the item’s current picture or click **Blank**. To reuse another design, click **Copy art**, choose the destination item on the left, then **Paste art**. Paint the differences and check both previews. **Write .rul** gives the edited item its own image, even if several items shared the original.
-
-![The equipment editor with the rifle picture, slot grid, hand preview and copy controls](docs/equipment.png)
-
-*UFO · A 1×3 rifle on the 32×48 inventory canvas. The small views show the rifle packed into slots and centred in a soldier’s hand.*
-
-Press **K** for properties. Search for a key such as `power` or `confAuto.shots`, enter a value and press **Set**. **Save all** keeps a working session. **Write .rul** creates a new submod under `SpriteExports` with the changed properties and equipment pictures. [Item editor walkthrough](docs/guide.md#items)
-
-### Draw a held item
-
-Choose a soldier in **Units**. Open **HandObs**, select an item and try **Left / Right** and **Idle / Aim / Kneel**. Use **New strip** to start from scratch. **Register → Register new strip** exports eight private frames for one item. The original shared strip stays intact. [HandObs walkthrough](docs/guide.md#handobs)
+Press **G** on any sprite canvas to toggle the ruler. **Shift+G** changes spacing, colour, opacity and numbering. Equipment has its own **Slot grid** switch. [Pixel ruler](docs/guide.md#pixel-ruler)
 
 ![A rifle in the HandObs editor, with the left-hand aiming preview and eight facings](docs/handobs.png)
 
-*UFO · The equipped view at left responds as you paint the selected cell.*
+*UFO · The equipped soldier on the left shows how the rifle sits in the hand as you paint. **New strip → Register → Register new strip** gives one item eight private frames.*
 
-### Assemble four tiles
+### Change a rule and test the pose
 
-Choose **2x2**, then **1–4** to work on individual body tiles. **R** returns to the unit. **Export 4 tiles** gives you the separate cells, an assembled preview and the source mapping. **File → New 2x2** starts a blank body. [Four-tile workflow](docs/guide.md#four-tile-units)
+Open **Items** with **K**. Search by name or ID, select a property such as `weight` or `confAuto.shots`, enter the value and press **Set**. **Write .rul** creates a separate mod with the changed properties and any edited inventory pictures. A changed picture gets its own frame even when several items shared the original.
 
-![An editable Cyberdisc tile and the assembled Cyberdisc with its engine](docs/four-tiles.png)
+![The item editor showing a rifle’s original weight, edited value and source line](docs/items.png)
 
-*UFO · The front quadrant remains independent of the overlapping tiles and propulsion artwork.*
+*UFO · The rifle’s original weight is 8. The proposed value is 16. Asterisks mark pending changes.*
 
-### Fix one facing
+Choose a soldier in **Units**, then choose a weapon in **Guns**. Step through its firing sequence. **Effects** lets you inspect individual projectiles, impacts, explosions, smoke and other effects defined by the active profile.
 
-1. Choose a unit and a weapon in **Guns**. **Ctrl/Cmd+click** the weapon to isolate it. Click again to edit the source cell. **R** returns to the pose.
-2. For a loose weapon strip, use **File → Open** and choose **Weapon strip**. Set the facing, press **S** to select pixels and nudge with the arrows. **File → Mod / Apply → Apply in memory** previews the changed cell on the equipped unit.
-3. **L** shows which files and layers supplied the picture. **M** previews alignment, cloning, mirroring, arm swaps and colour changes. Review the affected cells before **Apply**.
-4. Save the project with **Ctrl/Cmd+Alt+S**. To prepare a test mod, export the changed cells with **File → Mod / Apply**. Private mod frames get a fragment for their original owner.
+![A rifle round in flight on the FPS practice stage](docs/rifle.png)
 
-![Eight Sentinel directions and the number of cells affected by a shade adjustment](docs/sequence.png)
+*UFO · A shot paused in flight. The preview uses the weapon’s first compatible ammunition. Test damage and other combat rules in a battle.*
 
-*ROSIGMA · A brighter ramp preview across eight Sentinel facings. The shared guides help spot a drifting foot.*
+[Item properties](docs/guide.md#items) · [Equipment artwork](docs/guide.md#equipment-artwork) · [HandObs](docs/guide.md#handobs)
 
-[Open artwork, inspect layers and export replacements](docs/guide.md#open-or-create-artwork) · [Scope and validation](docs/authoring-roadmap.md)
+## Large units and hitboxes
 
-### Review a change
+Choose **2x2** to list large units. Pick a facing and press **1–4** to edit a body tile while seeing the assembled unit. **R** returns to the pose. **File → New 2x2** starts a blank body. **Export 4 tiles** saves the cells, an assembled preview and, for loaded units, their source mapping.
 
-Pause a walk at **0.5×**, press **O** and line up a foot against the previous pose. Hold **Tab** to see the original pixels. Release it to see the edit again. The wheel zooms around the pointer.
+![An editable Cyberdisc quadrant and the complete unit with its propulsion artwork](docs/four-tiles.png)
 
-![A green Sentinel in the FPS atlas with a blue dotted outline from the previous facing, two edited frames and a mark on the selected thumbnail](docs/review.png)
+*UFO · Tile 4 contributes the front edge of the Cyberdisc. The propulsion effect is a separate layer.*
 
-*The blue dots show where the previous facing extends beyond the current one. The small square on the fourth thumbnail marks an edit. Neither guide appears in the PNG.*
+Press **H** to cycle through alignment and hitbox tools.
 
-Use **J** or **Edits** to cycle through changed pictures. **Z** undoes a change on the selected picture even after you play the animation or browse another tab. When browsing game resources, **Ctrl/Cmd+S** exports that frame. Add **Shift** to export the sheet. In a loose document the shortcut opens Save As. See [editing and recovery](docs/guide.md#editing-and-recovery) for what carries across tabs.
-
-![The original X-COM soldier walking on a rotated isometric practice floor](docs/iso.png)
-
-*UFO · The armour preview uses the active rules and palette.*
-
-![A rifle shot paused in flight with a soldier on the practice range](docs/rifle.png)
-
-*UFO · The rifle preview uses the weapon’s first compatible ammunition. The practice stage illustrates motion without simulating combat.*
-
-## Line up the feet and check a hit
-
-Press **H** or use the controls beneath the palette.
-
-| Tool | What changes |
+| Tool | What you can change |
 | --- | --- |
-| **Ground** | Click a sole to place it at the cross, or nudge the artwork with the arrow keys. A move that would clip a painted pixel is refused. |
-| **Classic** | In Units or Guns, inspect the top-down footprint and projected volume. Pick a tile, change its LOFTEMPS template and adjust standing, kneeling and floating heights. **Rules** writes an OXCE armour override. |
-| **Realistic** | Inspect the opaque sprite silhouette. Add solid pixels in the selected colour or clear them with a right drag. **Export** keeps the artwork. **Export mask** makes a separate white-on-transparent reference. |
+| **Ground** | Click a sole to place it at the ground marker or nudge the artwork. Spriter checks for clipping before moving it. |
+| **Classic** | Pick a footprint tile, assign a LOFTEMPS collision template and adjust standing, kneeling and floating heights. **Rules** writes an armour override. |
+| **Realistic** | Paint or erase opaque pixels in the sprite silhouette. **Export mask** saves a separate reference image. |
 
 ![A four-tile Sentinel with its Classic hit volume and top-down footprint](docs/classic-hitbox.png)
 
-*ROSIGMA · Click a quadrant of the footprint to select the corresponding armour part. The sloping outline is a visual guide.*
+*ROSIGMA · Select a quadrant in the footprint at the upper left to inspect its collision template.*
 
-[How alignment, masks and Classic overrides work](docs/guide.md#ground-and-hitboxes)
+[Four-tile units](docs/guide.md#four-tile-units) · [Ground and hitboxes](docs/guide.md#ground-and-hitboxes)
 
-## Protect your work
+## Terrain in 1.3.0
 
-Before the first change, Spriter copies the identifiable original sprite files to `SpriteExports/Backups/` in the selected user folder. **Backup** also works on demand. **Export** writes the displayed frame. **Sheet** writes the full FPS atlas or the current sequence. Quick exports get a new numbered filename. Save As refuses an existing filename. Save All creates a new folder under `SpriteExports`. Open its `session.spriter` to resume.
+The **Terrain** tab connects each object’s artwork to its MCD record. Play a swinging door, step through a sliding door or check animated scenery. Switch between Classic ISO, 3DIso and FPS to examine the joins.
 
-[Read about editing, backups and preview limits](docs/guide.md#editing-and-recovery). Painting directly on a composed preview creates a flat override for that pose. Use **Layers** to edit a part wherever it appears.
+To reproduce the barn below, open **BARN** in UFO. Select wall **#6** and click **A Auto** and **B Auto** to pin it on both sides. Select door **#17**, choose the **Y** axis, then **3DIso → Compare**.
+
+![The same two barn walls flanking an intact door on the left and its destroyed replacement on the right](docs/terrain-barn.png)
+
+*UFO · The door changes to record #25. The two neighbouring walls stay in place, making gaps easy to spot.*
+
+![A UFO door partway through its sliding animation in FPS, with the eight frame slots below](docs/terrain-ufo.png)
+
+*UFO · U_WALL02 in FPS. Repeated frame numbers share one picture. **Paint frame** opens the selected picture in Sheets.*
+
+Use **Collision** to inspect the occupied volume. Each of the 12 layers uses a 16×16 template covering two voxel heights. Adjust template assignments, movement costs, armour and destruction links, then export **Rules** for the current set. The preview follows one destruction link on an isolated stage. [Terrain walkthrough and field reference](docs/guide.md#terrain-workbench)
+
+**Working with individual pictures?** Choose **Sheets → Terrain** to paint floors, walls, doors and scenery. **Sheets → Images** opens individual pictures such as backgrounds, portraits and interface art.
+
+![Forest terrain shown in the sheet browser with a magnified tree beside the grid](docs/terrain.png)
+
+*UFO · FOREST.PCK has 59 frames. A terrain export keeps them in order so the original MCD references still point to the right artwork.*
+
+## Save and export
+
+Spriter keeps edits in memory and copies identifiable source files to `SpriteExports/Backups/` before the first change. **Backup** also works on demand. The original game files stay in place.
+
+| Goal | Command and result |
+| --- | --- |
+| Resume work later | **File → Save All** (**Ctrl/Cmd+Alt+S**) creates a new session folder. Keep its files together and open `session.spriter` with the same mod order. |
+| Share one picture or a sheet | **Export** (**Ctrl/Cmd+S**) or **Sheet** (**Ctrl/Cmd+Shift+S**) writes an indexed PNG from the profile. **Save As** writes a new indexed PNG or static GIF for a loose document. |
+| Replace sprite frames | **File → Mod / Apply** exports replacement art and rules. Choose **Changed cells only** to keep neighbouring frames intact. |
+| Replace terrain artwork | In **Sheets**, use **File → Mod / Apply → Export PCK + TAB** for a complete terrain pair. Export edited MCD rules separately in 1.3.0. |
+
+**File → Open** accepts indexed PNGs, single-image GIFs and Spriter sessions. **Convert RGB** maps opaque PNG colours to the game palette. Animated GIFs, APNGs and partially transparent conversions are unsupported.
+
+Test exports in a separate profile. Enable a generated submod after its source. If an export includes `OWNER.txt`, follow its instructions on a working copy of the owning mod. A full terrain export can include original game or mod artwork, so check what you can share before distributing it.
+
+[Formats and templates](docs/guide.md#open-or-create-artwork) · [Mod exports](docs/guide.md#save-all-and-mod-exports) · [Backups and recovery](docs/guide.md#editing-and-recovery)
+
+## Compatibility and feedback
+
+Local checks covered UFO, TFTD and ten mod profiles, including X-Piratez, The X-Com Files, The World of (Terrifying) Silence, Final Mod Pack, UNEXCOM, UNEXCOM Bureau 11, Warhammer 40,000, ROSIGMA, Area 51 and the Community Map Pack. The [validation notes](docs/authoring-roadmap.md#validation) describe the checks, the UNEXCOM compatibility fix and known ROSIGMA exceptions.
+
+**Voxel unit editing** is under study in [issue #1](https://github.com/b0realis/OXCE3Dspriter/issues/1). The Terrain tab uses OXCE3D’s voxel builder for map objects. Spriter cannot yet edit generated unit bodies or import `.vox` files.
+
+When [reporting a problem](https://github.com/b0realis/OXCE3Dspriter/issues), include your Spriter version, platform, active mods, tab, unit or item ID, facing, pose and frame. A screenshot helps. [Troubleshooting](docs/guide.md#preview-limits-and-troubleshooting)
 
 ## Credits and licence
 
-Built on OpenXcom, OpenXcom Extended and [OXCE3D](https://github.com/b0realis/OXCE3D). Thank you to the mod authors and players who helped spot missing poses, mismatched weapons and awkward animation. The examples show UFO, TFTD and ROSIGMA with locally installed data. Thanks to bohemond-of-antioch for [UnitSpriteStudio](https://github.com/bohemond-of-antioch/OpenXcom-UnitSpriteStudio), a useful reference for the authoring workflow. Original games and third-party mod packages are supplied by the player.
+Built on OpenXcom, OpenXcom Extended and [OXCE3D](https://github.com/b0realis/OXCE3D). Thank you to the mod authors and players who helped spot missing poses, mismatched weapons and awkward animation. Thanks to bohemond-of-antioch for [UnitSpriteStudio](https://github.com/bohemond-of-antioch/OpenXcom-UnitSpriteStudio), a useful reference for the authoring workflow. Original games and third-party mod packages are supplied by the player.
 
-[GNU GPL version 3 or later](LICENSE) · [Release notes](docs/v1.3.0.md)
+[GNU GPL version 3 or later](LICENSE) · [1.3.0 release notes](docs/v1.3.0.md) · [1.2.0 release notes](docs/v1.2.0.md)
