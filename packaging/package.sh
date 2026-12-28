@@ -9,7 +9,7 @@ case "$platform" in
     macos) build=build/engine/build-macos; deps=$build/deps; suffix=macos-universal ;;
     *) exit 2 ;;
 esac
-name=OXCE3Dspriter-1.2.0-$suffix
+name=OXCE3Dspriter-1.3.0-$suffix
 mkdir -p dist
 out=dist/$name
 mkdir "$out"
@@ -42,7 +42,7 @@ case "$platform" in
         done
         cp packaging/spriter.sh "$out/"
         chmod +x "$out/spriter.sh" "$out/bin/OXCE3Dspriter"
-        "$out/spriter.sh" -version | grep 'OXCE3Dspriter 1.2.0'
+        "$out/spriter.sh" -version | grep 'OXCE3Dspriter 1.3.0'
         (cd dist && tar czf "$name.tar.gz" "$name")
         ;;
     windows)
@@ -72,7 +72,7 @@ case "$platform" in
         codesign --force --sign - "$exe"
         codesign --force --sign - "$app"
         codesign --verify --deep --strict "$app"
-        "$c/MacOS/spriter" -version | grep 'OXCE3Dspriter 1.2.0'
+        "$c/MacOS/spriter" -version | grep 'OXCE3Dspriter 1.3.0'
         lipo "$exe" -verify_arch arm64 x86_64
         ditto --noextattr --norsrc -c -k --keepParent "$out" "$out.zip"
         ;;

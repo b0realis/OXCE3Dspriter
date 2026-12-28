@@ -81,6 +81,8 @@ bool Backups::protect(const Picture &p, const Colors &colors, std::string &statu
 			if (!copyFile(name)) return false;
 			auto tab = name.substr(0, name.find_last_of('.')) + ".TAB";
 			if (FileMap::fileExists(tab) && !copyFile(tab)) return false;
+			auto mcd = name.substr(0, name.find_last_of('.')) + ".MCD";
+			if (FileMap::fileExists(mcd) && !copyFile(mcd)) return false;
 		}
 		if (!found) // Generated particles may have no backing image.
 		{

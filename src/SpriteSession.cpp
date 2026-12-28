@@ -90,6 +90,9 @@ void saveSession(const fs::path &folder, const Session &s, Library &lib,
 	auto &grid=s.grid;
 	out<<"grid "<<grid.visible<<' '<<grid.numbers<<' '<<grid.linked<<' '<<grid.width<<' '<<grid.height<<' '
 		<<grid.opacity<<' '<<int(grid.color.r)<<' '<<int(grid.color.g)<<' '<<int(grid.color.b)<<'\n';
+	for (const auto &[id,patch]:s.terrain)
+		for (auto [key,value]:patch)
+			out<<"tile "<<std::quoted(id.first)<<' '<<id.second<<' '<<key<<' '<<value<<'\n';
 	for (const auto &[id,properties] : s.items)
 		for (const auto &[key,value] : properties)
 			out<<"property "<<std::quoted(id)<<' '<<std::quoted(key)<<' '<<std::quoted(value)<<'\n';
@@ -158,7 +161,18 @@ Session readSession(const fs::path &file, Library &lib, const std::vector<std::s
 	while (in >> kind)
 	{
 		if (kind=="end") return s;
-		if (kind=="slots") check(bool(in>>s.slotGrid));
+		if (kind=="tile")
+		{
+			int index,key,value;
+			check(bool(in>>std::quoted(name)>>index>>key>>value));
+			check(terrainSheet(name) && lib.sheetRow(name)>=0 && index>=0 && index<4096);
+			check(key>=0 && key<TileFields);
+			int limit=key>=LoftStart ? 65535 : key==Destroyed ? 4095 :
+				key==NoFloor || key==StopSight ? 1 : key==Level ? 0 : 255;
+			check(value>=(key==Level ? -24 : key==Armour ? 1 : 0) && value<=limit);
+			check(s.terrain[{name,index}].emplace(key,value).second);
+		}
+		else if (kind=="slots") check(bool(in>>s.slotGrid));
 		else if (kind=="grid")
 		{
 			auto &g=s.grid;

@@ -735,16 +735,26 @@ void SpriteViewer::draw()
 	button(278,2,40,HandObs,"HandObs",handView());
 	button(319,2,32,ItemMenu,"Items",!_items.changes.empty());
 	button(352,2,22,Large,"2x2",_largeOnly);
-	if (_w>=660) text(380,3,_w-584,"OXCE3Dspriter",_accent);
-	if (_w>=578)
+	button(375,2,39,TerrainTab,"Terrain",terrainSheet(key().sheet));
+	if (_w>=695) text(419,3,_w-623,"OXCE3Dspriter",_accent);
+	if (_w>=618)
 	{
 		button(_w - 202, 2, 30, Info, "Info", _info);
 		button(_w - 171, 2, 45, Backup, "Backup");
 	}
-	int tools=std::max(375,_w-125), mid=(tools+_w-42)/2;
-	button(tools,2,mid-tools-1,Export,"Export");
-	button(mid,2,_w-43-mid,Sheet,"Sheet");
-	button(_w - 42, 2, 40, Close, _confirm ? "Discard" : "Close");
+	int tools=std::max(415,_w-125), mid=(tools+_w-42)/2;
+	if (_w<525)
+	{
+		button(415,2,21,Export,"PNG");
+		button(437,2,22,Sheet,"Set");
+		button(460,2,_w-462,Close,_confirm ? "!!" : "X");
+	}
+	else
+	{
+		button(tools,2,mid-tools-1,Export,"Export");
+		button(mid,2,_w-43-mid,Sheet,"Sheet");
+		button(_w - 42, 2, 40, Close, _confirm ? "Discard" : "Close");
+	}
 	box({2, 15, _w - 4, 1}, _accent);
 
 	if (_info)
@@ -913,6 +923,7 @@ void SpriteViewer::command(Tool tool, int delta)
 	}
 	switch (tool)
 	{
+	case TerrainTab: openTerrain(); break;
 	case BrowseSheet: openOverview(); break;
 	case ImagesOnly: case TerrainOnly:
 	{
@@ -1110,6 +1121,16 @@ void SpriteViewer::advance(int delta)
 
 void SpriteViewer::think()
 {
+	if (_menu==Panel::Terrain)
+	{
+		if (_terrain.playing && Sint32(SDL_GetTicks()-_terrain.next)>=0)
+		{
+			_terrain.advance();
+			_terrain.next=SDL_GetTicks()+125;
+			draw();
+		}
+		return;
+	}
 	if (!_play || Sint32(SDL_GetTicks() - _nextTick) < 0) return;
 	_nextTick = SDL_GetTicks() + delay();
 	advance(1);

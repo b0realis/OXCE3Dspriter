@@ -93,7 +93,7 @@ void SpriteViewer::chooseFolder(fs::path dir)
 // Replacing a session discards the same work as closing the editor.
 bool SpriteViewer::hasWork() const
 {
-	return !_items.changes.empty() || _library.document().fits() || !_library.deathOverrides().empty()
+	return !_terrain.changes.empty() || !_items.changes.empty() || _library.document().fits() || !_library.deathOverrides().empty()
 		|| !_edits.empty() || !_shapes.empty() || !_tints.empty();
 }
 
@@ -119,6 +119,8 @@ void SpriteViewer::openPath()
 		_library.open(std::move(s.document));
 		_items={};
 		_items.changes=std::move(s.items);
+		_terrain=TerrainEditor();
+		_terrain.changes=std::move(s.terrain);
 		_grid=s.grid;
 		_slotGrid=s.slotGrid;
 		_gridDirty=true;
@@ -263,7 +265,7 @@ void SpriteViewer::saveAll()
 {
 	auto dir=freshFolder("Session");
 	saveSession(dir,{_edits,_shapes,_tints,_library.document(),_paletteIndex,_useImage,
-		_sheet,_firstCell,_library.deathOverrides(),_selection.model,_items.changes,_grid,_slotGrid},_library,_palettes,gameColors());
+		_sheet,_firstCell,_library.deathOverrides(),_selection.model,_items.changes,_grid,_slotGrid,_terrain.changes},_library,_palettes,gameColors());
 	show(Panel::Closed);
 	_message="Saved   SpriteExports/"+dir.filename().u8string()+"/session.spriter";
 }

@@ -59,6 +59,7 @@ void SpriteViewer::show(Panel menu)
 
 void SpriteViewer::panelEvent(Action *action)
 {
+	if (_menu==Panel::Terrain) { terrainEvent(action); return; }
 	if (_menu==Panel::Overview) { overviewEvent(action); return; }
 	auto &e=*action->getDetails();
 	if (e.type!=SDL_MOUSEBUTTONDOWN && e.type!=SDL_KEYDOWN) return;
@@ -143,6 +144,7 @@ void SpriteViewer::drawPanel()
 	_buttons.clear();
 	_menuItems.clear();
 	if (_menu==Panel::Items) { drawItems(); return; }
+	if (_menu==Panel::Terrain) { drawTerrain(); return; }
 	if (_menu==Panel::Overview) { drawOverview(); return; }
 	int w=std::min(552,_w-24), x=(_w-w)/2, y=std::max(4,(_h-288)/2);
 	box({0,0,_w,_h},_paper);
@@ -175,7 +177,7 @@ void SpriteViewer::drawPanel()
 	bool looseView=_view==View::Loose;
 	switch (_menu)
 	{
-	case Panel::Items: case Panel::Overview: break;
+	case Panel::Terrain: case Panel::Items: case Panel::Overview: break;
 	case Panel::Files:
 		line(25,"Artwork",_accent);
 		go(0,39,103,"Open   Ctrl O",Panel::Open);

@@ -20,7 +20,7 @@ Unpack the complete archive. You need your own UFO or Terror From the Deep game 
 
 Spriter opens its own window. There is no game-menu entry. The editor reads the chosen campaign’s active mod list. It keeps edits in memory. **File → Save All** creates a reopenable session. **File → Save As** writes a new indexed PNG or static GIF.
 
-**[New in 1.2.0](docs/v1.2.0.md)** · Click a cell on a complete spritesheet to edit it. Browse standalone images and terrain from the active game and its mods.
+**[New in 1.3.0](docs/v1.3.0.md)** · Play animated terrain, check adjoining tiles and compare a wall with its rubble in Classic, 3DIso or FPS.
 
 ## A quick tour
 
@@ -47,6 +47,18 @@ Press **F** or click **Overview** above the canvas. Hover to read the frame numb
 ![The Sentinel walk cycle in the FPS atlas, with eight columns for the eight directions](docs/overview.png)
 
 *The Sentinel’s eight directions sit side by side. The blue outline marks the frame you opened and the white outline follows the pointer.*
+
+### Try a door in its wall
+
+Open **Terrain**. Pick a set and select **Doors**. Press **Space** to play, **Join** to add neighbouring tiles and **Compare** to check what remains after a hit. **Paint frame** opens the exact source picture. Check the collision volume and export edited MCD rules from the same tab.
+
+![A barn doorway in 3DIso beside the same wall with the door destroyed](docs/terrain-barn.png)
+
+*UFO · BARN record 17 between two wall sections. The destroyed view follows record 25. [Try this setup](docs/guide.md#terrain-workbench).*
+
+![A sliding UFO door with a wall on each side and eight animation slots](docs/terrain-ufo.png)
+
+*UFO · U_WALL02 in FPS. The opening is partway through its animation. Click any slot to inspect a frame.*
 
 ### Paint a screen or a terrain tile
 
@@ -139,4 +151,4 @@ Before the first change, Spriter copies the identifiable original sprite files t
 
 Built on OpenXcom, OpenXcom Extended and [OXCE3D](https://github.com/b0realis/OXCE3D). Thank you to the mod authors and players who helped spot missing poses, mismatched weapons and awkward animation. The examples show UFO, TFTD and ROSIGMA with locally installed data. Thanks to bohemond-of-antioch for [UnitSpriteStudio](https://github.com/bohemond-of-antioch/OpenXcom-UnitSpriteStudio), a useful reference for the authoring workflow. Original games and third-party mod packages are supplied by the player.
 
-[GNU GPL version 3 or later](LICENSE) · [Release notes](docs/v1.2.0.md)
+[GNU GPL version 3 or later](LICENSE) · [Release notes](docs/v1.3.0.md)

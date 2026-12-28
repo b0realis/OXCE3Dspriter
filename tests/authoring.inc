@@ -5,6 +5,145 @@
 	auto require=[](bool pass,const char *label) {
 		if (!pass) throw std::runtime_error(std::string("Spriter test failed: ")+label);
 	};
+	if (std::getenv("SPRITER_TERRAIN"))
+	{
+		auto click=[&](int x,int y) {
+			SDL_Event ev{}; ev.type=SDL_MOUSEBUTTONDOWN; ev.button.button=SDL_BUTTON_LEFT;
+			ev.button.x=x; ev.button.y=y;
+			Action a(&ev,1,1,0,0); handle(&a);
+		};
+		auto press=[&](SDLKey key) {
+			SDL_Event ev{}; ev.type=SDL_KEYDOWN; ev.key.keysym.sym=key;
+			Action a(&ev,1,1,0,0); handle(&a);
+		};
+		click(383,6);
+		auto &t=_terrain;
+		require(_menu==Panel::Terrain && !t.sheets.empty(),"terrain catalogue");
+		int count=0,doors=0,animated=0,loss=0;
+		const bool full=std::getenv("SPRITER_ALL_TILES");
+		for (const auto &name:t.sheets)
+		{
+			loadTerrain(name);
+			require(t.size()>0,"nonempty terrain");
+			for (int i=0;i<t.size();++i)
+			{
+				t.select(i);
+				++count;
+				auto first=t.resolve(i);
+				bool moves=false;
+				for (int frame=0;frame<8;++frame)
+				{
+					t.tick=frame;
+					auto f=t.resolve(i);
+					if (f.frame!=first.frame || f.record!=first.record) moves=true;
+					if (f.sliding) ++doors;
+					if (full && (frame==0 || f.frame!=first.frame))
+					{
+						t.scene=Scene::Iso3D;
+						t.preview(_game,*_page,{1,1,16,20},false,_colors,_panel,_muted,_accent);
+					}
+				}
+				if (moves) ++animated;
+				if (t.resolve(i,true).part) ++loss;
+			}
+			t.tick=0;
+			for (auto view:{Scene::Classic,Scene::Iso3D,Scene::FPS})
+			{
+				t.scene=view;
+				t.compare=t.adjoining=true;
+				t.preview(_game,*_page,{1,1,64,64},false,_colors,_panel,_muted,_accent);
+			}
+		}
+		std::fprintf(stderr,"Terrain sets %d records %d moving %d sliding ticks %d destruction links %d\n",
+			int(t.sheets.size()),count,animated,doors,loss);
+		require(count && animated && loss,"animations and destruction");
+		if (std::getenv("SPRITER_URBAN"))
+		{
+			loadTerrain("Terrain/URBAN.PCK");
+			t.select(27); t.tick=3;
+			press(SDLK_SPACE); t.next=SDL_GetTicks(); think(); press(SDLK_SPACE);
+			require(!t.playing && t.tick==4,"door playback and pause");
+			require(t.resolve(27).record==28,"hinged door swaps record");
+			require(!t.resolve(27,true).part,"no rubble link removes tile");
+			t.select(59);
+			int a=std::min(152,_w/5)+5;
+			click(a+3,24); require(t.scene==Scene::Classic,"classic preview");
+			click(a+44,24); require(t.scene==Scene::Iso3D,"3DIso preview");
+			click(a+84,24); require(t.scene==Scene::FPS,"FPS preview");
+			click(a+3*((_w-128-a)/8)+1,_h-70);
+			require(t.tick==3,"animated frame strip");
+			require(t.resolve(59).sliding && t.resolve(59,true).record==61,"sliding door and damage link");
+			t.first=55;t.angle=2;t.left=1;t.right=1;
+			auto snap=[&](const std::string &name) {
+				draw();
+				Picture picture; picture.width=_w;picture.height=_h;
+				for (int y=0;y<_h;++y) picture.pixels.insert(picture.pixels.end(),_page->getRaw(0,y),_page->getRaw(0,y)+_w);
+				require(savePng(picture,_colors,name).find("Saved")==0,"terrain snapshot");
+			};
+			t.scene=Scene::Classic;
+			snap("terrain-door");
+			t.scene=Scene::Iso3D;t.angle=1;
+			snap("terrain-iso");
+			t.scene=Scene::FPS;t.angle=2;
+			snap("terrain-fps");
+			t.collision=true;t.tick=0;
+			snap("terrain-loft");
+			t.collision=false;
+			if (!std::getenv("SPRITER_VERIFY_MCD"))
+			{
+				loadTerrain("Terrain/FOREST.PCK");
+				t.select(41); t.first=37; t.compare=true; t.adjoining=false;
+				t.scene=Scene::Iso3D; t.angle=1; snap("terrain-forest");
+				loadTerrain("Terrain/U_WALL02.PCK");
+				t.select(0); t.tick=3; t.scene=Scene::FPS; t.angle=2;
+				t.left=18; t.right=18; t.adjoining=true; t.compare=false;
+				snap("terrain-ufo");
+				t.scene=Scene::Iso3D; t.angle=1; t.tick=1;
+				snap("terrain-ufoiso");
+				loadTerrain("Terrain/BARN.PCK"); t.select(17); t.first=12; t.tick=0;
+				t.left=6; t.right=6; t.compare=true; t.adjoining=true; snap("terrain-barn");
+				t.scene=Scene::Classic; snap("terrain-barnclassic");
+				loadTerrain("Terrain/URBAN.PCK"); t.select(59);
+			}
+			auto base=t.values(59);
+			if (std::getenv("SPRITER_VERIFY_MCD"))
+			{
+				require(base[Armour]==47 && base[LoftStart+5]==3,"reloaded terrain rules");
+				std::fprintf(stderr,"PASS Spriter MCD reload\n");
+				std::exit(0);
+			}
+			adjustTerrain(Armour,47-base[Armour]);
+			adjustTerrain(LoftStart+5,3-base[LoftStart+5]);
+			require(t.values(59)[Armour]==47 && t.values(59)[LoftStart+5]==3,"MCD edits");
+			t.undo(false);
+			require(t.values(59)[LoftStart+5]==base[LoftStart+5],"LOFT undo");
+			t.undo(true);
+			require(t.rules().find("LOFTS:")!=std::string::npos,"LOFT redo");
+			writeTerrainRules();
+			auto frame=t.resolve(59).frame;
+			press(SDLK_RETURN);
+			require(key()==Key::raw("Terrain/URBAN.PCK",frame),"terrain to frame");
+			auto art=_original.pixels;
+			art[0]=42;
+			_edits[key()].pixels=art;
+			openTerrain();
+			require(t.record==59 && t.image(frame)->getPixel(0,0)==42,"return to edited tile");
+			saveAll();
+			auto restored=readSession(exports()/"Session-1"/"session.spriter",_library,_palettes);
+			require(restored.terrain==t.changes,"terrain project round trip");
+			auto changes=t.changes;
+			_folder=exports()/"Session-1";
+			_path="session.spriter";
+			_replace=true;
+			openPath();
+			openTerrain();
+			loadTerrain("Terrain/URBAN.PCK");
+			require(t.changes==changes && t.values(59)[LoftStart+5]==3 && t.image(frame)->getPixel(0,0)==42,
+				"restored patch and artwork in preview");
+		}
+		std::fprintf(stderr,"PASS Spriter terrain\n");
+		std::exit(0);
+	}
 	// Run again with the two exported mods enabled in a disposable profile.
 	// Compare every reloaded pixel, including untouched neighbours.
 	if (auto *root=std::getenv("SPRITER_VERIFY_RESOURCES"))

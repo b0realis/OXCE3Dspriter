@@ -63,6 +63,14 @@ Set `SPRITER_RESOURCES=1` for the opt-in test build and use a fresh, writable te
 
 For a reload check, copy the new Image and Terrain mod folders into another disposable profile with the same game and mods. Enable their metadata IDs last in that profile. Unset `SPRITER_RESOURCES` and set `SPRITER_VERIFY_RESOURCES` to the absolute path of the first profile’s `SpriteExports` folder. Launch the same test build with the second profile and check for **PASS Spriter resource reload**. The check compares the reloaded image and full terrain set against the saved pixel indices.
 
+### Terrain checks
+
+Use a build prepared with `--test-authoring` and a disposable profile for each run. These checks exit after the terrain pass.
+
+- Set `SPRITER_TERRAIN=1` to enumerate terrain sets, resolve all eight slots of each record, follow destruction links and exercise all three cameras on each set. Add `SPRITER_ALL_TILES=1` to build 3DIso previews for every record and its differing animation frames.
+- In the original UFO profile, also set `SPRITER_URBAN=1`. The test drives the toolbar, pauses a swinging door, checks a sliding door and exports preview images. It edits armour and a LOFT layer, checks undo and redo, then saves and reopens a session with both rules and artwork. Look for **PASS Spriter terrain**.
+- Copy the generated `TerrainRules-1` folder into the mods directory of a second clean UFO profile. Activate `Spriter-TerrainRules-1` after the master and run with `SPRITER_TERRAIN=1`, `SPRITER_URBAN=1` and `SPRITER_VERIFY_MCD=1`. Look for **PASS Spriter MCD reload**. The second run checks record 59 of URBAN for armour 47 and template 3 on layer 5.
+
 ### Item and equipment checks
 
 The authoring smoke test exercises property edits, ammo and type validation, nested overrides, copying a loaded inventory picture to a new item, clearing and undoing, editing an individual pixel, exporting a submod and reopening the session. It uses a donor from the active profile.

@@ -10,14 +10,14 @@
 
 namespace OpenXcom::SpriteStudio
 {
-enum class Panel { Closed, Files, Open, Layout, Save, Mod, Tools, Layers, Batch, Palette, Items, Overview };
+enum class Panel { Closed, Files, Open, Layout, Save, Mod, Tools, Layers, Batch, Palette, Items, Overview, Terrain };
 enum class Op { Cut, Copy, Paste, Clear, Fill, Mirror, Flip, Move };
 enum class Batch { Shift, Clone, Mirror, Swap, Remap, Ramp };
 enum Tool { Atlas, Units, Frames, Effects, Sheets, Guns, Info, Export, Sheet, Backup, Close, Prev, Next, CyclePose, Play,
 	PixelMode, Classic, Iso3D, FPS, Rotate, StepBack, StepNext, PaletteNext, Red, Green, Blue, Erase, Undo, Reset, Smaller, Fit, Bigger, Search, Grid,
 	Art, Ground, ClassicBox, RealBox, Stand, Kneel, Lift, Part, Loft, Rules, Mask, Onion, Speed, BrowseEdits, FileMenu, EditMenu, LayerMenu, Choose, ActionButton, HandObs, Large, NewHand, NewFour, Side, HandPose, Tiles, Q0, Q1, Q2, Q3, Join, ItemMenu, CopyIcon, PasteIcon, ClearIcon, WriteItems, SlotGrid,
 	GridOptions, GridInk, GridLight, GridDark, GridAccent, GridFaint, GridBold,
-	GridNarrow, GridWide, GridShort, GridTall, GridLink, GridNumbers, Grid1, Grid4, Grid8, Grid16, BrowseSheet, ImagesOnly, TerrainOnly };
+	GridNarrow, GridWide, GridShort, GridTall, GridLink, GridNumbers, Grid1, Grid4, Grid8, Grid16, BrowseSheet, ImagesOnly, TerrainOnly, TerrainTab };
 
 class SpriteViewer final : public State
 {
@@ -129,6 +129,15 @@ class SpriteViewer final : public State
 	void selectProperty(const std::string &key);
 	void applyProperty(int delta=0, bool reset=false);
 	void drawItems();
+	TerrainEditor _terrain;
+	bool _terrainSets=false;
+	void openTerrain();
+	void loadTerrain(const std::string &sheet);
+	void terrainEvent(Action *action);
+	void drawTerrain();
+	void paintTerrain();
+	void writeTerrainRules();
+	void adjustTerrain(int field,int amount);
 	void itemKey(SDL_keysym key);
 	bool _flat=false, _individual=false;
 	std::vector<Key> _previewFrames;

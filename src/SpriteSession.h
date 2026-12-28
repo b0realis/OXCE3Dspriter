@@ -2,6 +2,7 @@
 #pragma once
 #include "SpriteLibrary.h"
 #include "SpriteItems.h"
+#include "SpriteTerrain.h"
 #include <filesystem>
 
 namespace OpenXcom::SpriteStudio
@@ -24,6 +25,7 @@ struct Session
 	ItemChanges items{};
 	PixelGrid grid{};
 	bool slotGrid=true;
+	TileChanges terrain{};
 };
 
 fs::path exports();

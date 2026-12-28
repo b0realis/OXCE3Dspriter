@@ -66,12 +66,59 @@ Open **Overview** above the canvas or press **F**. For a new or imported image, 
 - **Units** opens the body source. **Guns** uses the held weapon when visible. To inspect a specific part, isolate it in **Layers** first. After clicking a source frame, press **R** to return to the assembled pose. Overview shows source cells, so edits made only on a flattened pose stay with that pose.
 - **HandObs** and **Effects** keep the active strip or clip when the chosen frame belongs to it. Clicking outside it opens the underlying set in **Sheets**. The **equipment gallery** keeps one cell per item, including drafts and private copies of shared images. Open BIGOBS.PCK in **Sheets** to see the underlying numbered set.
 
+## Terrain workbench
+
+Click **Terrain** in the top toolbar. This opens the records that tell OXCE how to use the pictures in a terrain set. The older **Sheets → Terrain** filter is still useful for finding raw frames, including pictures with no MCD record.
+
+### Find an object
+
+- Click the set name at the top left. Type part of a name, scroll and click a set. Backspace removes a letter. The catalogue uses matching MCD, PCK and TAB files from the active game or mod profile.
+- Choose **All**, **Doors**, **Animated** or **Breaks**. Breaks lists records with a nonzero destruction link. Other destructible objects can simply disappear. Scroll or press the up and down arrows to select a record.
+- **#** is the MCD record. **Art** is the active PCK picture. They can differ. **Alt** names the alternate record used by a swinging door. **Y** is the vertical drawing offset.
+
+### Check the edges and damage
+
+Try **BARN** in the original UFO profile. Select wall **#6**, click **A Auto** and **B Auto** to pin that wall on both sides, then select door **#17**. Choose **Y**, **3DIso** and **Compare**. The centre door becomes **#25** in the second view. The adjacent wall pieces stay put.
+
+![BARN door and two neighbours with the destroyed centre shown alongside](terrain-barn.png)
+
+- **Join** repeats the current record on both sides. A and B pin the currently selected tile to the negative or positive side of the chosen axis. Click a pin again to release it. Pins belong to the current set.
+- **X / Y** changes the direction of the row. Selecting a west wall starts along Y. North walls start along X.
+- **Compare** follows one destruction link. **Removed** means there is no replacement in the record. Special map behaviour such as scorched ground, linked explosions and support collapse is outside this preview.
+- **Classic** draws the indexed 32×40 art at its MCD offset. **3DIso** and **FPS** use the OXCE3D terrain voxel builder with an isolated preview camera. Click **Orbit** or press **[** and **]** to turn in eight directions. Lighting, tactical visibility, effects and context-dependent corrections can differ in a live battle. A lone grav lift is treated as a single floor.
+
+### Play and paint
+
+Press **Space** to play or pause. Use the left and right arrows or click a slot to inspect a tick. The strip shows the PCK frame IDs. Repeated numbers share a picture, so painting one changes every use of it.
+
+Scenery follows the eight MCD frame references. Sliding doors replay the opening sequence. Craft ramps skip their unused intermediate slots during playback. Swinging doors switch between the original and alternate records. The preview holds each position for four ticks to make inspection easier. In battle the game changes the record when the door opens.
+
+Press **Enter** or **Paint frame** to edit the displayed picture in Sheets. Click **Terrain** again to check the edited frame in place. To export artwork, use **File → Mod / Apply → Export PCK + TAB** in Sheets.
+
+### Inspect collision and export rules
+
+The right panel shows the selected record after the active profile’s MCD patches. Click **−** or **+** to adjust a field. Hold **Shift** to step by ten. Values in the accent colour have changed. **Undo / Redo** or **Z / Y** steps through this record’s edits.
+
+| Field | Meaning |
+| --- | --- |
+| Walk, fly, slide TU | Movement costs. 255 usually blocks that movement. |
+| Armour, HE block | Resistance to destruction and blockage of blast propagation. |
+| Fuel, flammable, explosive | Stored MCD fuel, flammability and explosive strength values. |
+| Height | Terrain level used for placement. Raised surfaces use negative values. |
+| Destroyed | Replacement record. Zero removes the part. |
+| No floor, stop LOS | Floor and visibility flags. Zero is off and one is on. |
+| LOFT | Template assigned to the selected pair of voxel heights. |
+
+Select one of **12 layers** or scroll over the property panel. Each 16×16 template spans two voxel heights from Z 0 to 23. The small plan view shows the selected record’s template. **Collision** shows the occupied volume from the preview camera, highlighting the selected layer. A sliding door clears its collision as it opens. The template picker uses the active profile’s LOFTEMPS data. It changes the assignment on this record only.
+
+**Rules** creates a fresh `SpriteExports/TerrainRules-…` mod for the current set. The `Terrain.rul` file contains changed properties only. A changed collision template writes the whole 12-layer list, as the rules loader reads it from the bottom. Enable this mod after its source. Export the artwork separately if you also painted frames. **Save all** keeps artwork and rule changes across all sets in a reopenable session. Spriter backs up the source PCK, TAB and MCD before the first change. Use a disposable profile to test gameplay changes.
+
 ## Screens and terrain
 
 Choose **Sheets → Images** or **Sheets → Terrain**. Click the active filter again to clear it. Press **/** to narrow the list by name. Press **Enter** before using the editing shortcuts. **Info** shows the resolved source where available. Use **P** and **Shift+P** to choose the appropriate palette for the screen or terrain. The same indices can have very different colours in the Geoscape and Battlescape.
 
 - **Images** lists individual pictures known to the engine, including mod-defined single images, inventory portraits, interface panels and backgrounds. Open a picture, paint it and choose **File → Mod / Apply → Export image mod**. The resulting submod contains an indexed PNG and a single-image rule with the original resource ID and dimensions. Engine-generated variants may be regenerated at runtime.
-- **Terrain** lists the active profile’s TERRAIN PCK files with matching TAB tables. Open **Overview** to inspect the 32×40 tiles. Select a frame, edit it and choose **File → Mod / Apply → Export PCK + TAB**. This always includes every frame in the set, even if you marked a shorter playback range. It preserves the indices used by the original MCD. Tile behaviour, destruction links, animation order and collision shapes remain in the game data.
+- **Terrain** lists the active profile’s TERRAIN PCK files with matching TAB tables. Open **Overview** to inspect the 32×40 tiles. Select a frame, edit it and choose **File → Mod / Apply → Export PCK + TAB**. This always includes every frame in the set, even if you marked a shorter playback range. It preserves the indices used by the original MCD. For behaviour and collision edits, open the [Terrain workbench](#terrain-workbench) and export Rules separately.
 - **Terrain colour limits.** PCK reserves indices 254 and 255 for compression. If you paint with either, export stops and names the frame to correct. Choose a nearby palette colour or save the artwork as a PNG instead.
 
 ![All 59 frames of FOREST.PCK, with a larger preview of frame 16](terrain.png)
@@ -80,7 +127,7 @@ Choose **Sheets → Images** or **Sheets → Terrain**. Click the active filter 
 
 Each export goes to a new folder under **SpriteExports**. To test it, copy that folder into a disposable profile’s **mods** directory and enable it after the source mod. A terrain export includes unchanged artwork from your own data. Keep that in mind before sharing files. For an editable work in progress, use **File → Save All**.
 
-The catalogue follows the active profile. It covers game sprite sets, standalone indexed pictures and paired terrain tiles. Fonts, videos, runtime drawing instructions and MCD gameplay data have separate formats. Open loose artwork through **File → Open** as an indexed PNG or static GIF. Arbitrary binary files outside the profile have no automatic size or format detection.
+The catalogue follows the active profile. It covers game sprite sets, standalone indexed pictures and paired terrain tiles. Fonts, videos and runtime drawing instructions have separate formats. Open loose artwork through **File → Open** as an indexed PNG or static GIF. Arbitrary binary files outside the profile have no automatic size or format detection.
 
 ## Open or create artwork
 
@@ -93,6 +140,7 @@ The catalogue follows the active profile. It covers game sprite sets, standalone
 | Indexed PNG | Retains indices, including colours with identical RGB values. Output is 8-bit indexed. Animated PNGs are refused. |
 | Static GIF | One full-size indexed image per file. Save As writes a single sheet. Animated GIFs are refused. |
 | RGB or RGBA PNG | Enable **Convert RGB** to map opaque colours to the nearest nonzero game index. Fully transparent pixels become zero. Partial alpha is refused. |
+| MCD and LOFTEMPS | Preview terrain, edit record properties and assign collision templates. Export MCDPatches in a separate rules mod. |
 | PCK/TAB, DAT and mod ZIPs | Browse the active profile in Sheets. Export a PNG replacement for a sprite set or a complete PCK/TAB pair for terrain. Keep the original files intact. |
 | Spriter session | Open `session.spriter` in its original folder with the same profile to restore your work. |
 
