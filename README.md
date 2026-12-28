@@ -10,7 +10,7 @@ OXCE3Dspriter is a standalone sprite, item and terrain editor for **OpenXcom Ext
 
 **[New in 1.3.0](docs/v1.3.0.md)** · The [Terrain tab](#terrain-in-130) lets you play a door animation, line up adjoining walls and compare an intact tile with the rubble it leaves behind.
 
-[Get started](#get-started) · [Find a frame](#find-and-fix-a-frame) · [Items and weapons](#items-and-weapons) · [Large units and hitboxes](#large-units-and-hitboxes) · [Terrain](#terrain-in-130) · [Save and export](#save-and-export)
+[Get started](#get-started) · [Find a frame](#find-and-fix-a-frame) · [Parts](#edit-a-unit-piece-by-piece) · [Items and weapons](#items-and-weapons) · [Large units and hitboxes](#large-units-and-hitboxes) · [Terrain](#terrain-in-130) · [Save and export](#save-and-export)
 
 ## Get started
 
@@ -36,6 +36,16 @@ Unpack the complete archive. You need your own copy of **UFO: Enemy Unknown** or
 4. Right-click a pixel to pick its colour and drag with the left button to paint. Hold **Tab** to compare the original. **Z** undoes an edit, **Y** redoes it and **J** jumps to the next edited picture.
 
 **Choose where the fix belongs.** Painting a composed pose gives you a flat picture of that moment. Editing a source frame changes every pose that uses it. [Inspect layers and selections](docs/guide.md#layers-and-selections)
+
+### Edit a unit piece by piece
+
+**Available on main after 1.3.0.** Open **Units → Walk** and press **D** for **Parts**. Choose an arm, the torso or the legs on the left. Paint the source frame while the assembled unit updates below the list. Turn with **Left / Right** or play with **Space**. Spriter follows the same arm even when it passes behind the body.
+
+![TFTD aquanaut with Right arm selected in the parts list, a stippled guide on the canvas and the assembled walker below](docs/parts.png)
+
+*Terror From the Deep · The solid green glove belongs to right arm frame 121. The dotted body is a guide and stays out of the exported pixels.*
+
+[Editing parts and shared frames](docs/guide.md#edit-parts-in-context) · In the [1.3.0 release](https://github.com/b0realis/OXCE3Dspriter/releases/tag/v1.3.0), use **L → Edit source** and **R** to check the assembled pose.
 
 ### Start from the whole sheet
 

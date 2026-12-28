@@ -100,10 +100,10 @@ index 82f747b32..07ecddfc2 100644
  } //namespace OpenXcom
 -
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 00da0d581..70a178f2a 100644
+index 00da0d581..d744b65e2 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -523,6 +523,26 @@ if ( OXCE_FIRSTPERSON )
+@@ -523,6 +523,27 @@ if ( OXCE_FIRSTPERSON )
      FirstPerson/FirstPersonVoxelUnits.cpp
      FirstPerson/FirstPersonVr.cpp
      FirstPerson/OptionsFirstPersonState.cpp
@@ -120,6 +120,7 @@ index 00da0d581..70a178f2a 100644
 +    FirstPerson/SpritePanels.cpp
 +    FirstPerson/SpriteActions.cpp
 +    FirstPerson/SpriteAssembly.cpp
++    FirstPerson/SpriteParts.cpp
 +    FirstPerson/SpriteItems.cpp
 +    FirstPerson/SpriteItemPanel.cpp
 +    FirstPerson/SpriteInventory.cpp
@@ -130,7 +131,7 @@ index 00da0d581..70a178f2a 100644
    )
  else ()
    set ( firstperson_src )
-@@ -691,6 +711,7 @@ if (( APPLE AND CREATE_BUNDLE ) OR CPACK_GENERATOR STREQUAL "7Z" )
+@@ -691,6 +712,7 @@ if (( APPLE AND CREATE_BUNDLE ) OR CPACK_GENERATOR STREQUAL "7Z" )
  endif ()
  
  add_executable ( openxcom  ${application_type} ${openxcom_src} ${openxcom_icon} )
@@ -576,6 +577,21 @@ index 41a6ee4ec..1df72e23d 100644
  	reader.tryRead("ufopediaType", _ufopediaType);
  	reader.tryRead("name", _name);
  	reader.tryRead("nameAsAmmo", _nameAsAmmo);
+diff --git a/src/Savegame/BattleUnit.cpp b/src/Savegame/BattleUnit.cpp
+index 1c49d2c8b..24a776f09 100644
+--- a/src/Savegame/BattleUnit.cpp
++++ b/src/Savegame/BattleUnit.cpp
+@@ -631,7 +631,9 @@ void BattleUnit::updateArmorFromNonSoldier(const Mod* mod, const Armor* newArmor
+ 		_stunlevel = 0;
+ 	}
+ 
+-	setRecolor(RNG::seedless(0, 127), RNG::seedless(0, 127), _rankIntUnified);
++	// Spriter recreates the mannequin for every frame. Keep the same
++	// armour-defined appearance when changing pose or editing a limb.
++	setRecolor(0, 0, _rankIntUnified);
+ 
+ 	prepareUnitSounds();
+ 	prepareUnitResponseSounds(mod);
 diff --git a/src/Savegame/SavedBattleGame.cpp b/src/Savegame/SavedBattleGame.cpp
 index f04b89ba3..6c2294f97 100644
 --- a/src/Savegame/SavedBattleGame.cpp

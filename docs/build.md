@@ -58,6 +58,12 @@ SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$bin/OXCE3Dspriter" \
 
 Check for `PASS Spriter authoring round trip` and exit code zero. Set `SPRITER_DISPLAY=1` to exercise window resizing, scaled clicks, fullscreen, dialog text and recovery. It writes `spriter-display.cfg` in the disposable profile. Omit `SDL_VIDEODRIVER=dummy` to exercise a real desktop. Set `SPRITER_AUDIT=1` for the optional full-profile walk, death, four-tile and held-item scan. Read the audit counts separately. Missing mod art is reported and the scan continues. Build packages from a separate normal preparation without the test flag. No game files or mod archives belong in the repository.
 
+### Multipart unit checks
+
+Set `SPRITER_PARTS=1` for a separate run. Look for `PASS Spriter parts`. The test paints one arm, checks the live pose and undo history, then tracks both arms and the legs through eight facings and eight walking ticks. It also checks the previous-frame guide and the return to a rotated pose. Inspect `SpriteExports/parts.png` for the canvas and inset.
+
+Add `SPRITER_MOD_PARTS=1` to prefer a different sheet from the standard soldier. The log names the actual unit and sheet. On an original UFO profile, add `SPRITER_URBAN=1` to test switching between rifle, arm and projectile sources and stopping when the projectile disappears.
+
 ### Image and terrain checks
 
 Set `SPRITER_RESOURCES=1` for the opt-in test build and use a fresh, writable test profile. The test visits every catalogued single picture and opens the last frame of every terrain set. It also edits TAC00.SCR and BLANKS.PCK, checks the reserved PCK indices, exercises undo and redo, saves the changed resources in a session and writes two example mods and two reference PNGs under `SpriteExports`.

@@ -252,6 +252,20 @@ In **Units** or **Guns**, press **L** for the resolved draw order, source paths,
 - **Ctrl/Cmd+C**, **X** and **V** copy, cut and paste indexed pixels. Choose the top-left paste point with a selection or the pointer. Transparent pixels leave the destination intact. **Delete** clears and **Insert** fills. **Edit** also offers Mirror and Flip. With no selection these operations use the full cell.
 - Add **Shift** to Copy or Paste for system PNG exchange. On Linux this uses `wl-copy` and `wl-paste` under Wayland or `xclip` under X11. The internal clipboard works without them. On paste, compare palette matches and choose indices or nearest RGB. The internal clipboard also retains firing-effect masks.
 
+### Edit parts in context
+
+**Development builds after 1.3.0** include a **Parts** workspace. Try adjusting a sleeve while the soldier walks.
+
+1. In **Units**, choose **Walk** and press **D** or click **Parts**. For a particular layer in **Units** or **Guns**, press **L**, select it and choose **Edit parts**.
+2. Choose **Right arm** in the left list. The frame number identifies the cell in the sheet named above the canvas. An asterisk marks an edited cell. Click a row, scroll over the list or use **Up / Down**. A hidden arm is still selectable.
+3. Paint the sleeve. The solid pixels belong to the selected cell. **Guide** shows the rest of the pose through its transparent pixels. The inset shows how the game layers the pieces, including anything that covers the sleeve. Press **I** to inspect the source.
+4. Use **Left / Right** to turn, **, / .** to step or **Space** to play. Clear any selection with **Esc** first. Spriter follows the part by its role as the drawing order changes. **O** shows that part on the previous tick while paused. If a part disappears, playback stops on the last valid cell.
+5. Press **R** or **D** to inspect the assembled pose at the current facing and tick. Press **L** for **Count uses** before changing a shared frame. A flat pose edit can hide a source fix. Keep a session copy before using **Reset** on that pose.
+
+Spriter uses the pieces the game actually draws. Some units have one **Legs** frame for both legs. Some combine the head and torso. For a dedicated FPS atlas cell use **L → Edit source**. A single flattened image has no separate limbs to select.
+
+**File → Save All** preserves your edits across sheets. **Export** in Parts saves the selected cell without the guide. To export the whole pose, return with **R** first. For mod output check [the shared and private frame rules](#save-all-and-mod-exports).
+
 ## Sequence tools
 
 Press **M**. For raw artwork mark a range with **B** and **N** first. FPS art uses the current row. A unit sequence uses the active pose, one or eight directions, and a selected layer, all layers or flat pictures. To adjust death frames, select Death first.

@@ -12,6 +12,7 @@ using std::to_string;
 
 void SpriteViewer::show(Panel menu)
 {
+	if (_parts && menu==Panel::Layers) returnToPose();
 	pause();
 	_peek=_find=_info=_pasting=_selecting=_replace=false;
 	_menuItems.clear();
@@ -441,10 +442,13 @@ void SpriteViewer::drawPanel()
 		line(206,_solo.details,_accent);
 		line(220,_edits.count(key()) ? "Flat edit hides source changes here. Reset the pose to reveal them." :
 			"Script colours and transforms are preview only. Edit the raw cell.",_muted);
-		add(0,240,102,"Isolate",[this]{show(Panel::Closed); _layerOnly=true; _area={};});
-		add(106,240,102,"Edit source",[this]{editLayer();},true);
-		add(212,240,102,"Count uses",[this]{previewUses();});
-		go(318,240,102,"Sequence",Panel::Batch);
+		const int cell=w/5;
+		add(0,240,cell-3,"Isolate",[this]{show(Panel::Closed); _layerOnly=true; _area={};});
+		add(cell,240,cell-3,"Edit source",[this]{editLayer();});
+		add(2*cell,240,cell-3,"Count uses",[this]{previewUses();});
+		go(3*cell,240,cell-3,"Sequence",Panel::Batch);
+		if (_pic.layers[_layer].id.view==View::Sheets)
+			add(4*cell,240,cell-3,"Edit parts",[this]{openParts(_layer);},true);
 		break;
 	}
 	case Panel::Palette:

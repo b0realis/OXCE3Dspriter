@@ -137,6 +137,7 @@ void SpriteViewer::openPath()
 		_pixelHistory={};
 		_history={};
 		_returnPose.reset();
+		_parts.reset();
 		_looseBackup=false;
 		_useImage=s.embedded;
 		if (_library.document().fits()) loose();

@@ -18,7 +18,8 @@ enum Tool { Atlas, Units, Frames, Effects, Sheets, Guns, Info, Export, Sheet, Ba
 	PixelMode, Classic, Iso3D, FPS, Rotate, StepBack, StepNext, PaletteNext, Red, Green, Blue, Erase, Undo, Reset, Smaller, Fit, Bigger, Search, Grid,
 	Art, Ground, ClassicBox, RealBox, Stand, Kneel, Lift, Part, Loft, Rules, Mask, Onion, Speed, BrowseEdits, FileMenu, EditMenu, LayerMenu, Choose, ActionButton, HandObs, Large, NewHand, NewFour, Side, HandPose, Tiles, Q0, Q1, Q2, Q3, Join, ItemMenu, CopyIcon, PasteIcon, ClearIcon, WriteItems, SlotGrid,
 	GridOptions, GridInk, GridLight, GridDark, GridAccent, GridFaint, GridBold,
-	GridNarrow, GridWide, GridShort, GridTall, GridLink, GridNumbers, Grid1, Grid4, Grid8, Grid16, BrowseSheet, ImagesOnly, TerrainOnly, TerrainTab };
+	GridNarrow, GridWide, GridShort, GridTall, GridLink, GridNumbers, Grid1, Grid4, Grid8, Grid16, BrowseSheet, ImagesOnly, TerrainOnly, TerrainTab,
+	Parts, PartGuide, BackToPose };
 
 class SpriteViewer final : public State
 {
@@ -95,6 +96,20 @@ class SpriteViewer final : public State
 	bool _sparse = true, _layerOnly = false;
 	int _layer = 0;
 	Picture _solo;
+	// In Parts the active picture is always the real sheet cell. The assembled
+	// pose is a read-only reference, never a flattened editing target.
+	struct PartView { Picture pose; int index; bool dirty=false; };
+	std::optional<PartView> _parts;
+	bool _partGuide=true;
+	void openParts(int index);
+	void pickPart(int index);
+	void stepPart(int direction,int tick);
+	void drawParts();
+	int firstPart() const;
+	int partHeight() const { return _rail>=136 && _h>=380 ? 128 : 88; }
+	int partRows() const;
+	void refreshParts();
+	void editSource(Key actor,Picture pose,int index);
 	int _template = -1;
 	int _pasteAt=-1;
 	bool _pasting=false, _matchPaste=false;

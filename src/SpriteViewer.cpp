@@ -153,6 +153,11 @@ void SpriteViewer::load()
 		_pic.details = error.what();
 		_play = false;
 	}
+	if (_parts)
+	{
+		if (!(key()==_parts->pose.layers[_parts->index].id)) _parts.reset();
+		else _parts->dirty=true;
+	}
 	// Playback only needs the active frame. Fetch a reference when paused.
 	onion();
 }
@@ -164,28 +169,41 @@ void SpriteViewer::pause()
 	onion();
 }
 
-void SpriteViewer::onion()
+void SpriteViewer::onion() try
 {
 	_previous.clear();
 	if (!_onion || _play || _pic.pixels.empty()) return;
+	if (_parts)
+	{
+		auto actor=*_returnPose;
+		const auto &pose=_parts->pose;
+		const auto &part=pose.layers[_parts->index];
+		actor.tick=stepInLoop(actor.tick,-1,0,pose.steps-1);
+		auto prev=_library.original(actor);
+		int i=matchingLayer(pose,part,prev,part.role);
+		if (i>=0 && prev.layers[i].w==_pic.width && prev.layers[i].h==_pic.height)
+		{
+			const auto &id=prev.layers[i].id;
+			_previous=edited(id,_library.original(id)).pixels;
+			if (_previous.size()!=_pic.pixels.size()) _previous.clear();
+		}
+		return;
+	}
 	const bool actor = actorView(_view);
 	int frame = actor ? facing() : stepInLoop(facing(), -1, _start, last());
 	int tick = actor ? stepInLoop(_phase, -1, 0, _pic.steps-1) : 0;
 	if (frame == facing() && tick == _phase) return;
-	try
+	auto it = _edits.find(keyFor(frame, tick));
+	if (it != _edits.end()) _previous = it->second.pixels;
+	else
 	{
-		auto it = _edits.find(keyFor(frame, tick));
-		if (it != _edits.end()) _previous = it->second.pixels;
-		else
-		{
-			auto prev = _library.read(_view, row(), frame, tick, _selection);
-			if (prev.width == _pic.width && prev.height == _pic.height)
-				_previous = std::move(prev.pixels);
-		}
-		if (_previous.size() != _pic.pixels.size()) _previous.clear();
+		auto prev = _library.read(_view, row(), frame, tick, _selection);
+		if (prev.width == _pic.width && prev.height == _pic.height)
+			_previous = std::move(prev.pixels);
 	}
-	catch (const std::exception &) { _message = "Previous frame unavailable"; }
+	if (_previous.size() != _pic.pixels.size()) _previous.clear();
 }
+catch (const std::exception &) { _message = "Previous frame unavailable"; }
 
 void SpriteViewer::nextEdit()
 {
@@ -217,6 +235,7 @@ void SpriteViewer::bindHand(int index)
 
 void SpriteViewer::select(int index, int frame, int phase)
 {
+	_parts.reset();
 	_index = std::clamp(index, 0, std::max(0, (int)_matches.size() - 1));
 	if (_linkedUnit && (row()<0 || row()!=_library.sheetRow(_library.entries(View::Unit).at(_linkedUnit->row).sheet)))
 		_linkedUnit.reset();
@@ -312,6 +331,7 @@ bool SpriteViewer::remember()
 
 void SpriteViewer::storeEdit()
 {
+	if (_parts) _parts->dirty=true;
 	if (_pic == _original) _edits.erase(key());
 	else _edits[key()] = _pic;
 }
@@ -685,6 +705,15 @@ void SpriteViewer::drawCanvas()
 			// the guide nor the source comparison ever modifies the artwork.
 			if (!_peek && (_tool == Art || _tool == Ground) && !color && !_previous.empty() &&
 				_previous[index] && !((x+y)&1)) color = _accent;
+			// Show the pose through transparent pixels only. Sampling and painting
+			// still see the source cell, even where an arm is behind the torso.
+			if (_parts && _partGuide && !_peek && !color && !((x+y)&1))
+			{
+				const auto &pose=_parts->pose;
+				const auto &part=pose.layers[_parts->index];
+				int u=sx+part.x, v=sy+part.y;
+				if (u>=0 && v>=0 && u<pose.width && v<pose.height) color=pose.pixels[v*pose.width+u];
+			}
 			if (!_peek && _tool == RealBox && _pic.solid(sy*_pic.width+sx))
 			{
 				bool edge = !sx || !sy || sx==_pic.width-1 || sy==_pic.height-1;
@@ -765,7 +794,7 @@ void SpriteViewer::draw()
 			"   Indexed, zero transparent\n\n"
 			"File   Open / New / Save As / Save All     Edit   Selection / Clipboard\n"
 			"K   Items    HandObs   Held items    2x2   1 to 4 edit hull tiles    R returns\n"
-			"F   Sheet overview     L   Layers     R   Return to pose     M   Sequence     S   Box select\n"
+			"F   Overview     L   Layers     D   Parts     R   Pose     M   Sequence     S   Box select\n"
 			"Up/down   Select     Left/right   Turn or step     Space   Play\n"
 			"Click   Paint     Right   Pick     Shift+click   Replace index\n"
 			"Shift+arrows   Move pixels     Wheel   Zoom     Middle   Pan\n"
@@ -782,24 +811,29 @@ void SpriteViewer::draw()
 			" armours    " + to_string(_tints.size()) + " palettes", _white, true);
 		return;
 	}
-	bool categories=_view==View::Sheets && !_find;
-	button(2,19,_rail-3-(categories ? 78 : 0),Search,_filter.empty() && !_find ? "Search /" : _filter+(_find ? "_" : ""),_find);
-	if (categories)
-	{
-		button(_rail-77,19,36,ImagesOnly,"Images",_filter.find("IMAGE/")==0);
-		button(_rail-40,19,39,TerrainOnly,"Terrain",_filter.find("TERRAIN/")==0);
-	}
 	const auto &entries = _library.entries(_view);
-	for (int i = 0; i < listLines() && i + _first < (int)_matches.size(); ++i)
+	refreshParts();
+	if (_parts) drawParts();
+	else
 	{
-		const auto &entry = entries[_matches[i + _first]];
-		int y = 33 + i * 10;
-		bool on = _index == i + _first;
-		if (on) box({2, y - 1, _rail - 3, 10}, _panel);
-		text(4, y, _rail - 7, entry.name.substr(entry.name.find("STR_") == 0 ? 4 : 0), on ? _accent : _white);
+		bool categories=_view==View::Sheets && !_find;
+		button(2,19,_rail-3-(categories ? 78 : 0),Search,_filter.empty() && !_find ? "Search /" : _filter+(_find ? "_" : ""),_find);
+		if (categories)
+		{
+			button(_rail-77,19,36,ImagesOnly,"Images",_filter.find("IMAGE/")==0);
+			button(_rail-40,19,39,TerrainOnly,"Terrain",_filter.find("TERRAIN/")==0);
+		}
+		for (int i = 0; i < listLines() && i + _first < (int)_matches.size(); ++i)
+		{
+			const auto &entry = entries[_matches[i + _first]];
+			int y = 33 + i * 10;
+			bool on = _index == i + _first;
+			if (on) box({2, y - 1, _rail - 3, 10}, _panel);
+			text(4, y, _rail - 7, entry.name.substr(entry.name.find("STR_") == 0 ? 4 : 0), on ? _accent : _white);
+		}
+		drawAssembly();
+		text(4, _h - 30, _rail - 6, to_string(_matches.empty() ? 0 : _index + 1) + " / " + to_string(_matches.size()), _muted);
 	}
-	drawAssembly();
-	text(4, _h - 30, _rail - 6, to_string(_matches.empty() ? 0 : _index + 1) + " / " + to_string(_matches.size()), _muted);
 
 	int x = _right + 2, width = _w - x - 2, half = width / 2;
 	button(x, 19, width, PaletteNext, _tints.count(_paletteIndex) ? "Palette * >" : "Palette >");
@@ -837,7 +871,14 @@ void SpriteViewer::draw()
 	int end = v.x+v.w;
 	if (row()>=0) { end-=63; button(end,18,62,BrowseSheet,"Overview   F"); }
 	if (!_edits.empty()) { end-=57; button(end,18,56,BrowseEdits,"Edits "+to_string(_edits.size())+" >"); }
-	if (actorView(_view)) { end-=47; button(end,18,46,LayerMenu,"Layers"); }
+	if (actorView(_view))
+	{
+		end-=44; button(end,18,43,LayerMenu,"Layers");
+		if (!_pic.layers.empty() && _pic.layers.front().id.view==View::Sheets)
+		{
+			end-=42; button(end,18,41,Parts,"Parts");
+		}
+	}
 	if (row() >= 0) text(v.x,19,end-v.x-2,std::string(_peek ? "ORIGINAL   " : _edits.count(key()) ? (actorView(_view) ? "* FLAT   " : "*   ") : "") + entries[row()].name,_accent);
 	if (_view==View::Inventory)
 	{
@@ -872,6 +913,12 @@ void SpriteViewer::draw()
 		button(v.x+126, y, 16, StepNext, "+");
 		text(v.x+146, y+1, v.w-184, to_string(_phase+1)+"/"+to_string(_pic.steps), _accent);
 	}
+	else if (_parts)
+	{
+		button(v.x+64,y,18,StepBack,"-");
+		button(v.x+84,y,18,StepNext,"+");
+		text(v.x+106,y+1,v.w-144,_parts->pose.layers[_parts->index].name,_accent);
+	}
 	else if (raw()) text(v.x+65, y+1, v.w-103, "B " + to_string(_start) + "    N " + to_string(last()), _accent);
 	std::string frame = raw() ? "Frame " : "Dir ";
 	text(v.x, y + 14, v.w, frame + to_string(facing()) + "/" + to_string(std::max(0, _pic.count - 1)) + "   " +
@@ -901,6 +948,7 @@ void SpriteViewer::drawStatus()
 		if (index != _original.pixels[at]) status += "   Was #" + to_string(_original.pixels[at]);
 		status += "     Right click to pick    Tab for original";
 	}
+	else if (_parts) status="Up/Down   Part     Left/Right   Turn     ,/.   Step     Space   Play     R   Pose";
 	text(4, _h - 10, _w - 8, _message.empty() ? status : _message, _accent);
 }
 
@@ -922,6 +970,9 @@ void SpriteViewer::command(Tool tool, int delta)
 	}
 	switch (tool)
 	{
+	case Parts: openParts(_layer); break;
+	case BackToPose: returnToPose(); break;
+	case PartGuide: _partGuide=!_partGuide; break;
 	case TerrainTab: openTerrain(); break;
 	case BrowseSheet: openOverview(); break;
 	case ImagesOnly: case TerrainOnly:
@@ -1066,6 +1117,7 @@ void SpriteViewer::command(Tool tool, int delta)
 		break;
 	case StepBack: case StepNext: advance(tool == StepNext ? 1 : -1); break;
 	case Next: case Prev:
+		if (_parts) { stepPart(tool==Next ? 1 : -1,0); break; }
 		if (_pic.count)
 		{
 			_frame = (_frame + _pic.count + (tool == Next ? 1 : -1)) % _pic.count;
@@ -1097,6 +1149,7 @@ void SpriteViewer::command(Tool tool, int delta)
 		if (!_pic.pixels.empty() && _edits.count(key()) && remember())
 		{
 			_edits.erase(key());
+			if (_parts) _parts->dirty=true;
 			static_cast<Frame &>(_pic) = _original;
 		}
 		break;
@@ -1110,6 +1163,7 @@ void SpriteViewer::command(Tool tool, int delta)
 void SpriteViewer::advance(int delta)
 {
 	if (!_pic.count) return;
+	if (_parts) { stepPart(0,delta); return; }
 	if (actorView(_view)) _phase = (_phase + _pic.steps + delta) % _pic.steps;
 	else
 	{
@@ -1132,7 +1186,8 @@ void SpriteViewer::think()
 	}
 	if (!_play || Sint32(SDL_GetTicks() - _nextTick) < 0) return;
 	_nextTick = SDL_GetTicks() + delay();
-	advance(1);
+	try { advance(1); }
+	catch (const std::exception &error) { pause(); _message=error.what(); }
 	draw();
 }
 
@@ -1256,6 +1311,7 @@ void SpriteViewer::dispatch(Action *action)
 			case SDLK_ESCAPE:
 				if (_gridOptions) _gridOptions = false;
 				else if (_area || _tool==Choose || _layerOnly) { _area={}; _tool=Art; _layerOnly=false; }
+				else if (_parts) returnToPose();
 				else command(Close);
 				break;
 			case SDLK_1: case SDLK_2: case SDLK_3: case SDLK_4: quadrant(key.sym-SDLK_1); break;
@@ -1268,7 +1324,10 @@ void SpriteViewer::dispatch(Action *action)
 			case SDLK_INSERT: region(Op::Fill); break;
 			case SDLK_c: if (shortcut) region(Op::Copy,0,0,move); break;
 			case SDLK_x: if (shortcut) region(Op::Cut); break;
-			case SDLK_d: if (shortcut) { _area={}; _tool=Art; } break;
+			case SDLK_d:
+				if (shortcut) { _area={}; _tool=Art; }
+				else command(_parts ? BackToPose : Parts);
+				break;
 			case SDLK_TAB: pause(); _peek = !_pic.pixels.empty(); break;
 			case SDLK_o: command(Onion); break;
 			case SDLK_j: command(BrowseEdits); break;
@@ -1286,7 +1345,10 @@ void SpriteViewer::dispatch(Action *action)
 			case SDLK_UP: case SDLK_DOWN:
 			{
 				int dy = key.sym == SDLK_UP ? -1 : 1;
-				if (_area) region(Op::Move,0,dy); else if (move || _tool == Ground) shift(0, dy); else select(_index + dy);
+				if (_area) region(Op::Move,0,dy);
+				else if (move || _tool == Ground) shift(0,dy);
+				else if (_parts) pickPart(_parts->index+dy);
+				else select(_index+dy);
 				break;
 			}
 			case SDLK_LEFT: case SDLK_RIGHT:
@@ -1294,6 +1356,7 @@ void SpriteViewer::dispatch(Action *action)
 				else command(key.sym == SDLK_LEFT ? Prev : Next);
 				break;
 			case SDLK_PAGEUP: case SDLK_PAGEDOWN:
+				if (_parts) { pickPart(_parts->index+(key.sym==SDLK_PAGEUP ? -1 : 1)); break; }
 				if (raw() && _pic.count)
 				{
 					_frame = std::clamp(_frame + (key.sym == SDLK_PAGEUP ? -10 : 10), 0, _pic.count - 1);
@@ -1301,8 +1364,8 @@ void SpriteViewer::dispatch(Action *action)
 				}
 				else select(_index + (key.sym == SDLK_PAGEUP ? -_lines : _lines));
 				break;
-			case SDLK_HOME: select(0); break;
-			case SDLK_END: select((int)_matches.size() - 1); break;
+			case SDLK_HOME: if (_parts) pickPart(0); else select(0); break;
+			case SDLK_END: if (_parts) pickPart(int(_parts->pose.layers.size())-1); else select(int(_matches.size())-1); break;
 			case SDLK_SPACE: command(Play); break;
 			case SDLK_a: command(CyclePose, move ? -1 : 1); break;
 			case SDLK_v:
@@ -1311,8 +1374,8 @@ void SpriteViewer::dispatch(Action *action)
 				break;
 			case SDLK_LEFTBRACKET: case SDLK_RIGHTBRACKET: command(Rotate, key.sym == SDLK_LEFTBRACKET ? -1 : 1); break;
 			case SDLK_COMMA: case SDLK_PERIOD: command(key.sym == SDLK_COMMA ? StepBack : StepNext); break;
-			case SDLK_b: if (raw() && _pic.count) { _start = _frame; if (_end < _start) _end = -1; onion(); } break;
-			case SDLK_n: if (raw() && _pic.count) { _end = _frame; if (_start > _end) _start = 0; onion(); } break;
+			case SDLK_b: if (!_parts && raw() && _pic.count) { _start = _frame; if (_end < _start) _end = -1; onion(); } break;
+			case SDLK_n: if (!_parts && raw() && _pic.count) { _end = _frame; if (_start > _end) _start = 0; onion(); } break;
 			case SDLK_u: if (_view == View::Unit) { _selection.gun = -1; load(); } break;
 			case SDLK_z: command(Undo, move ? -1 : 1); break;
 			case SDLK_y: command(Undo, -1); break;
@@ -1340,7 +1403,8 @@ void SpriteViewer::dispatch(Action *action)
 			if (b == SDL_BUTTON_WHEELUP || b == SDL_BUTTON_WHEELDOWN)
 			{
 				int d = b == SDL_BUTTON_WHEELUP ? -1 : 1;
-				if (x < _rail) select(_index + d);
+				if (x < _rail && _parts) pickPart(_parts->index+d);
+				else if (x < _rail) select(_index + d);
 				else zoomAt(x, y, -d);
 			}
 			else if (hit != _buttons.end() && hit->tool == PaletteNext && b == SDL_BUTTON_RIGHT)
@@ -1352,6 +1416,10 @@ void SpriteViewer::dispatch(Action *action)
 			}
 			else if (hit != _buttons.end()) command(hit->tool, b == SDL_BUTTON_RIGHT ? -1 : 1);
 			else if (_info) _info = false;
+			else if (_parts && x<_rail)
+			{
+				if (y>=33 && y<33+13*partRows()) pickPart(firstPart()+(y-33)/13);
+			}
 			else if (x < _rail && y >= 33 && y < 33 + 10 * listLines()) select(_first + (y - 33) / 10);
 			else if (Rect{_right + 2, 33, 16 * _swatch, 16 * _swatch}.contains(x, y))
 				_ink = Uint8((x - _right - 2) / _swatch + 16 * ((y - 33) / _swatch));

@@ -443,6 +443,16 @@ int Library::sheetRow(const std::string &name) const
 	return it != _sheets.end() && it->sheet == name ? int(it-_sheets.begin()) : -1;
 }
 
+bool Library::hasSource(const Layer &part)
+{
+	const Key &id=part.id;
+	if (id.view!=View::Sheets || id.frame<0 || sheetRow(id.sheet)<0) return false;
+	auto *set=frames(id.sheet);
+	if (!set || id.frame>=int(set->getTotalFrames())) return false;
+	auto *cell=set->getFrame(id.frame);
+	return cell && part.w==cell->getWidth() && part.h==cell->getHeight();
+}
+
 int Library::shared(const std::string &name) const
 {
 	auto *set = _mod->getSurfaceSet(name,false);

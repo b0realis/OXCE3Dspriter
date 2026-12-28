@@ -72,6 +72,8 @@ struct Picture : Frame
 	std::vector<Layer> layers;
 };
 
+int matchingLayer(const Picture &from,const Layer &part,const Picture &to,int role);
+
 struct Entry
 {
 	std::string name, search;
@@ -150,6 +152,7 @@ public:
 	void inventoryDrafts(const std::vector<std::string> &ids);
 	Picture inventoryPicture(const std::string &id);
 	int sheetRow(const std::string &name) const;
+	bool hasSource(const Layer &part);
 	Picture original(const Key &id);
 	// Shared frames can be redirected by a separate mod. Private frames
 	// are local to the owning mod and need a fragment for that mod.

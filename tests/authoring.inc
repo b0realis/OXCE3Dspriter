@@ -70,6 +70,126 @@
 		saveDisplay();
 		std::fprintf(stderr,"PASS Spriter display %dx%d\n",size().w,size().h);
 	}
+	if (std::getenv("SPRITER_PARTS"))
+	{
+		auto roleIndex=[](const Picture &p,int role) {
+			for (int i=0;i<int(p.layers.size());++i) if (p.layers[i].role==role) return i;
+			return -1;
+		};
+		const auto &units=_library.entries(View::Unit);
+		int model=-1;
+		for (int i=0;i<int(units.size());++i)
+		{
+			if (_library.large(i)) continue;
+			auto frame=_library.read(View::Unit,i,3,1,{Pose::Walk,i});
+			if (roleIndex(frame,BODYPART_RIGHTARM)<0 || roleIndex(frame,BODYPART_LEFTARM)<0 ||
+				roleIndex(frame,BODYPART_LEGS)<0) continue;
+			if (model<0) model=i;
+			const bool standard=units[i].sheet=="XCOM_0.PCK" || units[i].sheet=="TDXCOM_0.PCK";
+			if (standard!=bool(std::getenv("SPRITER_MOD_PARTS"))) { model=i; break; }
+		}
+		require(model>=0,"multipart walking model");
+		std::fprintf(stderr,"Parts model %s   %s\n",units[model].name.c_str(),units[model].sheet.c_str());
+		Key walk{View::Unit,model,3,1,Pose::Walk,-1,false,{}};
+		switchTo(walk);
+		_scene=Scene::Iso3D; _angle=2; _frame=1;
+		load();
+		auto original=_pic;
+		const int arm=roleIndex(_pic,BODYPART_RIGHTARM);
+		show(Panel::Layers);
+		selectLayer(arm);
+		command(Parts);
+		draw();
+		require(_parts && _menu==Panel::Closed && key()==original.layers[arm].id,"arm source");
+		const Key id=key();
+		const auto rawPixels=_pic.pixels;
+		auto invalid=original.layers[arm];
+		invalid.id.frame=_pic.count;
+		require(!_library.hasSource(invalid),"invalid part cannot wrap to frame zero");
+		auto saveView=[&](const std::string &name) {
+			draw();
+			Picture p; p.width=_w; p.height=_h;
+			for (int y=0;y<_h;++y) p.pixels.insert(p.pixels.end(),_page->getRaw(0,y),_page->getRaw(0,y)+_w);
+			require(savePng(p,_colors,name).find("Saved")==0,"parts snapshot");
+		};
+		saveView("parts");
+		command(PartGuide);
+		draw();
+		require(!_partGuide && _pic.pixels==rawPixels && _edits.empty(),"guide is display only");
+		command(PartGuide);
+		// Mark a transparent pixel and verify that the pose, the opposite
+		// arm and all unrelated source cells stay out of the undo record.
+		_ink=_pic.pixels[0]==42 ? 43 : 42;
+		_recorded=false;
+		stroke(_x,_y,false);
+		_painting=false;
+		draw();
+		require(_edits.size()==1 && _edits.count(id) && _pic.pixels[0]==_ink,"source-only stroke");
+		require(_parts && _parts->pose.pixels!=original.pixels && _parts->pose.pixels==_library.original(walk).pixels,"live composition");
+		command(Undo); draw();
+		require(_parts && _pic.pixels==rawPixels && _parts->pose.pixels==original.pixels && _edits.empty(),"undo limb");
+		command(Undo,-1); draw();
+		require(_pic.pixels[0]==_ink && _parts->pose.pixels==_library.original(walk).pixels,"redo limb");
+		command(Reset); draw();
+		require(_edits.empty() && _parts->pose.pixels==original.pixels,"reset limb");
+		for (int role:{int(BODYPART_RIGHTARM),int(BODYPART_LEFTARM),int(BODYPART_LEGS)})
+		{
+			pickPart(roleIndex(_parts->pose,role));
+			for (int d=0;d<8;++d)
+			{
+				for (int t=0;t<8;++t)
+				{
+					auto expected=_library.original(walk);
+					int index=roleIndex(expected,role);
+					require(index>=0 && _parts && *_returnPose==walk && key()==expected.layers[index].id,"follow role");
+					command(StepNext);
+					walk.tick=(walk.tick+1)%8;
+				}
+				command(Next);
+				walk.frame=(walk.frame+1)%8;
+			}
+		}
+		command(Onion);
+		auto prev=walk; --prev.tick;
+		auto previous=_library.original(prev);
+		require(_previous==_library.original(previous.layers.at(roleIndex(previous,BODYPART_LEGS)).id).pixels,"onion follows legs");
+		command(Play); _nextTick=SDL_GetTicks(); think(); pause();
+		require(_parts && _returnPose->tick==2 && _parts->pose.layers[_parts->index].role==BODYPART_LEGS,"animated legs");
+		command(StepBack);
+		command(BackToPose);
+		require(!_parts && key()==walk && _scene==Scene::Iso3D && _angle==2 && _pic.pixels==original.pixels,"return to rotated pose");
+		command(Parts);
+		command(LayerMenu);
+		require(!_parts && _menu==Panel::Layers && _pic.layers.at(_layer).role==BODYPART_LEGS,"retain active part in layers");
+		command(Parts);
+		command(Units);
+		require(!_parts && _view==View::Unit,"normal browsing after parts");
+		if (std::getenv("SPRITER_URBAN"))
+		{
+			const auto &guns=_library.entries(View::Guns);
+			auto rifle=std::find_if(guns.begin(),guns.end(),[](const Entry &e){return e.name=="STR_RIFLE";});
+			require(rifle!=guns.end(),"rifle for parts test");
+			command(Guns);
+			select(int(rifle-guns.begin()),3,2);
+			auto firing=key();
+			int held=roleIndex(_pic,BODYPART_ITEM_RIGHTHAND);
+			require(held>=0,"held weapon");
+			openParts(held);
+			require(key().sheet=="HANDOB.PCK","weapon sheet");
+			pickPart(roleIndex(_parts->pose,BODYPART_RIGHTARM));
+			require(key().sheet==units[model].sheet,"return to arm sheet");
+			int effect=roleIndex(_parts->pose,102);
+			require(effect>=0,"rifle effect");
+			pickPart(effect);
+			auto projectile=key();
+			command(Play); _nextTick=SDL_GetTicks(); stepPart(0,-1);
+			require(!_play && _parts && key()==projectile && *_returnPose==firing,"missing effect stops without switching source");
+			returnToPose();
+			require(key()==firing,"return to armed pose");
+		}
+		std::fprintf(stderr,"PASS Spriter parts   3 roles x 8 facings x 8 ticks\n");
+		std::exit(0);
+	}
 	if (std::getenv("SPRITER_TERRAIN"))
 	{
 		auto click=[&](int x,int y) {

@@ -198,6 +198,7 @@ void SpriteViewer::editLayer()
 void SpriteViewer::returnToPose()
 {
 	if (!_returnPose) return;
+	if (_parts) _layer=_parts->index;
 	switchTo(*_returnPose);
 	if (_returnLarge && _view==View::Unit && _library.large(row()))
 	{
@@ -322,18 +323,8 @@ void SpriteViewer::planBatch()
 			// Multiple projectiles can share the Effect role. Edits to the
 			// same pose must use each particle's own cell, not the first.
 			if (!copy && !swap) { change(part.id,part.id); continue; }
-			int occurrence=0;
-			for (auto &prior : target.layers)
-			{
-				if (&prior==&part) break;
-				if (prior.role==part.role) ++occurrence;
-			}
-			for (auto &candidate : source.layers)
-				if (candidate.role==role && occurrence--==0)
-				{
-					change(part.id,candidate.id);
-					break;
-				}
+			int j=matchingLayer(target,part,source,role);
+			if (j>=0) change(part.id,source.layers[j].id);
 		}
 	}
 	if (!_affected) throw Error("No matching frames in this pose");
