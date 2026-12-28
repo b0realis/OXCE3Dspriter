@@ -36,8 +36,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Check Classic footprint geometry and rules
-        run: c++ -std=c++17 tests/shape.cpp src/SpriteCollision.cpp -o check-shape && ./check-shape
+      - name: Check geometry, masks, history and clip boundaries
+        run: |
+          c++ -std=c++17 tests/shape.cpp src/SpriteCollision.cpp -o check-shape
+          ./check-shape
+          c++ -std=c++17 tests/editing.cpp -o check-editing
+          ./check-editing
       - run: python3 prepare.py
       - name: Build editor
         working-directory: build/engine
@@ -70,7 +74,7 @@ jobs:
           $app = Start-Process -FilePath 'bin/OXCE3Dspriter.exe' -ArgumentList '-version' -RedirectStandardOutput $log -NoNewWindow -Wait -PassThru
           $version = Get-Content -Raw $log
           Write-Host $version
-          if ($app.ExitCode -ne 0 -or $version -notmatch 'OXCE3Dspriter 1\.0\.0') { throw 'Startup failed' }
+          if ($app.ExitCode -ne 0 -or $version -notmatch 'OXCE3Dspriter 1\.1\.0') { throw 'Startup failed' }
 
   macos:
     runs-on: macos-latest
@@ -79,8 +83,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Check Classic footprint geometry and rules
-        run: c++ -std=c++17 tests/shape.cpp src/SpriteCollision.cpp -o check-shape && ./check-shape
+      - name: Check geometry, masks, history and clip boundaries
+        run: |
+          c++ -std=c++17 tests/shape.cpp src/SpriteCollision.cpp -o check-shape
+          ./check-shape
+          c++ -std=c++17 tests/editing.cpp -o check-editing
+          ./check-editing
       - run: python3 prepare.py
       - name: Build universal editor
         working-directory: build/engine

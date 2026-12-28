@@ -7,7 +7,6 @@
 
 namespace OpenXcom::SpriteStudio
 {
-using Colors = std::array<SDL_Color, 256>;
 std::string saveFile(std::string name, std::string extension, const std::vector<unsigned char> &data);
 std::string savePng(const Picture &picture, const Colors &colors, std::string name);
 

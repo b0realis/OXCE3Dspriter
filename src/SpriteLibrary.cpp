@@ -21,6 +21,8 @@
 #include "../Savegame/SavedBattleGame.h"
 #include <algorithm>
 #include <set>
+#include <filesystem>
+#include <stdexcept>
 
 namespace OpenXcom::SpriteStudio
 {
@@ -39,29 +41,40 @@ std::string path(const std::string &name)
 {
 	return FileMap::fileExists(name) ? FileMap::at(name)->fullpath : name;
 }
+}
 
 // Follow ExtraSprites' load order, including sheets split into a grid and
 // individual files in a directory. A later pack can replace just one frame.
-std::string source(Mod *mod, const std::string &sheet, const SurfaceSet *set, int frame)
+std::string Library::source(const std::string &sheet, const SurfaceSet *set, int frame)
 {
 	std::string file = "UNITS/" + sheet;
-	auto it = mod->getExtraSprites().find(sheet);
-	if (it != mod->getExtraSprites().end())
+	auto it = _mod->getExtraSprites().find(sheet);
+	if (it != _mod->getExtraSprites().end())
 	{
 		for (auto *pack : it->second)
 		{
 			if (pack->getSingleImage()) continue;
 			int index = frame;
-			if (index >= set->getMaxSharedFrames()) index -= pack->getModOwner()->offset;
+			if (index >= set->getMaxSharedFrames())
+			{
+				index -= pack->getModOwner()->offset;
+				if (index < set->getMaxSharedFrames()) continue;
+			}
 			for (const auto &[start, name] : *pack->getSprites())
 			{
 				if (name.empty() || index < start) continue;
 				if (name.back() == '/')
 				{
-					const auto &files = FileMap::getVFolderContents(name);
-					std::vector<std::string> images;
-					std::copy_if(files.begin(), files.end(), std::back_inserter(images), ExtraSprites::isImageFile);
-					std::sort(images.begin(), images.end(), Unicode::naturalCompare);
+					// The mod list is fixed for the session. Sort this pack once,
+					// rather than on every animation tick and exported frame.
+					auto [folder, added] = _folders.try_emplace(name);
+					auto &images = folder->second;
+					if (added)
+					{
+						const auto &files = FileMap::getVFolderContents(name);
+						std::copy_if(files.begin(), files.end(), std::back_inserter(images), ExtraSprites::isImageFile);
+						std::sort(images.begin(), images.end(), Unicode::naturalCompare);
+					}
 					if (index - start < (int)images.size()) file = name + images[index - start];
 				}
 				else
@@ -79,6 +92,8 @@ std::string source(Mod *mod, const std::string &sheet, const SurfaceSet *set, in
 	return file;
 }
 
+namespace
+{
 Picture copy(const Surface &s, int x, int y, int w, int h, int count)
 {
 	Picture picture;
@@ -148,6 +163,11 @@ Library::Library(Mod *mod, Language *lang) : _mod(mod), _atlas(FirstPerson::turr
 		if (!listed.count(armor)) add(id, nullptr, armor);
 	}
 	effects();
+	// Searching is incremental. Normalize each label just once.
+	for (auto *list : {&_units, &_rows, &_effects, &_sheets, &_guns, &_hands, &_inventory})
+		for (auto &entry : *list)
+			for (char &c : entry.search)
+				c = searchChar(c);
 }
 
 Library::~Library() = default;
@@ -162,9 +182,12 @@ const std::vector<Entry> &Library::entries(View view) const
 	switch (view)
 	{
 	case View::Atlas: return _rows;
+	case View::Loose: return _loose;
 	case View::Effects: return _effects;
 	case View::Sheets: return _sheets;
 	case View::Guns: return _guns;
+	case View::Hands: return _hands;
+	case View::Inventory: return _inventory;
 	default: return _units;
 	}
 }
@@ -202,7 +225,7 @@ void Library::effects()
 	for (const auto &name : names) _sheets.push_back({name, name, nullptr, nullptr, name});
 
 	auto clip = [&](std::string title, const std::string &sheet, int start, int count) {
-		if (start < 0 || !names.count(sheet)) return;
+		if (start < 0 || count <= 0 || !names.count(sheet)) return;
 		// Land and water packs have independent offsets and can be sparse.
 		// Don't manufacture a twin clip in a set that has no matching art.
 		auto *set = _mod->getSurfaceSet(sheet, false);
@@ -217,11 +240,17 @@ void Library::effects()
 	clip("Smoke", "SMOKE.PCK", Mod::SMOKE_OFFSET, 4);
 	clip("Underwater smoke", "SMOKE.PCK", Mod::UNDERWATER_SMOKE_OFFSET, 4);
 	clip("Explosion", "X1.PCK", 0, Explosion::EXPLODE_FRAMES);
+	auto *handSet=_mod->getSurfaceSet("HANDOB.PCK",false);
 	for (const auto &id : _mod->getItemsList())
 	{
 		auto *item = _mod->getItem(id, false);
 		if (!item) continue;
+		_inventory.push_back({id,id,nullptr,nullptr,"BIGOBS.PCK",item->getBigSprite(),1,item});
 		auto type = item->getBattleType();
+		int first=item->getHandSprite();
+		if (handSet && first>=0 && size_t(first)+8<=handSet->getTotalFrames() &&
+			item->getBattleType()!=BT_CORPSE && handSet->getFrame(first))
+			_hands.push_back({id,id+" "+to_string(first),nullptr,nullptr,"HANDOB.PCK",first,8,item});
 		if (type == BT_FIREARM || type == BT_MELEE)
 			_guns.push_back({id, id, nullptr, nullptr, "HANDOB.PCK", 0, 0, item});
 		if (type == BT_NONE || type == BT_CORPSE) continue;
@@ -241,9 +270,123 @@ void Library::effects()
 	}
 }
 
+void Library::open(Document doc)
+{
+	_loose.clear();
+	_document = std::move(doc);
+	if (!_document.fits()) return;
+	auto name = std::filesystem::u8path(_document.path).filename().u8string();
+	if (name.empty()) name = "Untitled";
+	_loose.push_back({name, name, nullptr, nullptr, {}});
+	for (char &c : _loose.front().search) c = searchChar(c);
+}
+
+int Library::sheetRow(const std::string &name) const
+{
+	auto it = std::lower_bound(_sheets.begin(),_sheets.end(),name,
+		[](const Entry &e,const std::string &s) { return e.sheet < s; });
+	return it != _sheets.end() && it->sheet == name ? int(it-_sheets.begin()) : -1;
+}
+
+int Library::shared(const std::string &name) const
+{
+	auto *set = _mod->getSurfaceSet(name,false);
+	return set ? set->getMaxSharedFrames() : 0;
+}
+
+int Library::localIndex(const std::string &name, int frame, std::string &owner)
+{
+	owner.clear();
+	if (frame < shared(name)) return frame;
+	auto it = _mod->getExtraSprites().find(name);
+	if (it != _mod->getExtraSprites().end())
+		for (auto *pack : it->second)
+		{
+			auto *mod = pack->getModOwner();
+			if (frame >= int(mod->offset) && frame - int(mod->offset) < int(mod->size))
+			{
+				owner = mod->name;
+				int local = frame - int(mod->offset);
+				return local >= shared(name) ? local : -1;
+			}
+		}
+	return -1;
+}
+
+int Library::deathFrames(int model) const
+{
+	auto it=_deathSteps.find(model);
+	return it==_deathSteps.end() ? std::max(1,_units.at(model).armor->getDeathFrames()) : it->second;
+}
+
+bool Library::large(int model) const { return _units.at(model).armor->getSize()==2; }
+
+int Library::routine(int model) const { return _units.at(model).armor->getDrawingRoutine(); }
+int Library::weaponStart(int gun) const { return _guns.at(gun).gun->getHandSprite(); }
+
+int Library::inventoryRow(const std::string &id) const
+{
+	for (int i=0;i<int(_inventory.size());++i) if (_inventory[i].name==id) return i;
+	return -1;
+}
+
+void Library::inventoryDrafts(const std::vector<std::string> &ids)
+{
+	while (!_inventory.empty() && !_inventory.back().gun) _inventory.pop_back();
+	for (const auto &id:ids)
+	{
+		std::string search=id;
+		for (char &c:search) c=searchChar(c);
+		_inventory.push_back({id,search,nullptr,nullptr,"BIGOBS.PCK",-1,1});
+	}
+}
+
+Picture Library::inventoryPicture(const std::string &id)
+{
+	const auto *item=_mod->getItem(id);
+	int index=item ? item->getBigSprite() : -1;
+	auto *set=_mod->getSurfaceSet("BIGOBS.PCK",false);
+	if (index>=0 && set && set->getFrame(index))
+	{
+		auto p=original(Key::raw("BIGOBS.PCK",index));
+		if (!p.pixels.empty())
+		{
+			p.count=1;
+			p.details="BIGOBS.PCK   "+to_string(index)+"   Private copy for "+id;
+			return p;
+		}
+	}
+	Picture blank;
+	blank.width=32; blank.height=48; blank.count=1;
+	blank.pixels.resize(32*48);
+	blank.details="New BIGOBS.PCK image   "+id;
+	return blank;
+}
+
+Picture Library::original(const Key &k)
+{
+	if (k.view==View::Inventory) return inventoryPicture(k.sheet);
+	int row = k.view == View::Sheets ? sheetRow(k.sheet) : k.row;
+	return read(k.view,row,k.frame,k.tick,{k.pose,k.row,k.gun,k.fps,k.left});
+}
+
 Picture Library::read(View view, int row, int frame, int phase, Selection selected)
 {
 	if (row < 0 || row >= (int)entries(view).size()) return {};
+	if (view==View::Inventory) return inventoryPicture(_inventory[row].name);
+	if (view == View::Loose)
+	{
+		Picture p;
+		p.width = _document.cellW;
+		p.height = _document.cellH;
+		p.count = _document.count();
+		int index = frame % p.count;
+		p.pixels = _document.cell(index);
+		p.source = _document.path;
+		p.details = "Source " + to_string(_document.w) + "x" + to_string(_document.h) +
+			"   Cell " + to_string(index%_document.columns()*p.width) + ", " + to_string(index/_document.columns()*p.height);
+		return p;
+	}
 	const auto &rules = _mod->getFirstPerson();
 	if (view == View::Atlas)
 	{
@@ -280,7 +423,7 @@ Picture Library::read(View view, int row, int frame, int phase, Selection select
 		if (auto *s = set->getFrame(index)) p = copy(*s, 0, 0, s->getWidth(), s->getHeight(), count);
 		p.count = count;
 		if (view == View::Frames && p.height == 40) p.feetY = 32;
-		p.files = {source(_mod, sheet, set, index)};
+		p.files = {source(sheet, set, index)};
 		p.source = path(p.files.front());
 		p.details = sheet + "   Frame " + to_string(index) + "   " + to_string(count) + " frames";
 		return p;
@@ -292,14 +435,14 @@ Picture Library::read(View view, int row, int frame, int phase, Selection select
 	const Unit *rule = entry.unit ? entry.unit : _mod->getUnitsByType().begin()->second;
 	BattleUnit actor(_mod, rule, FACTION_HOSTILE, 81000, nullptr, armor, &difficulty, 0, nullptr);
 	const auto pose = selected.pose;
-	const RuleItem *gun = selected.gun >= 0 ? _guns.at(selected.gun).gun : nullptr;
+	const RuleItem *gun = selected.handItem ? selected.handItem : selected.gun >= 0 ? _guns.at(selected.gun).gun : nullptr;
 	auto *ammo = gun ? ammunition(gun) : nullptr;
 	auto hit = ammo ? impact(ammo) : Impact{"", -1, 0};
 	if (gun && gun->getBattleType() == BT_MELEE)
 		hit = {"HIT.PCK", gun->getMeleeAnimation(), gun->getMeleeAnimationFrames() > 0 ? gun->getMeleeAnimationFrames() : Explosion::HIT_FRAMES};
 	const bool fire = pose == Pose::Fire;
 	int steps = 8;
-	if (pose == Pose::Death) steps = std::max(1, armor->getDeathFrames());
+	if (pose == Pose::Death) steps = deathFrames(view==View::Unit ? row : selected.model);
 	if (fire) steps = 9 + (hit.start < 0 ? 0 : hit.length);
 	phase %= steps;
 	int direction = (frame + (pose == Pose::Turn ? phase : 0)) % 8;
@@ -310,7 +453,7 @@ Picture Library::read(View view, int row, int frame, int phase, Selection select
 	if (gun && pose != Pose::Death)
 	{
 		held = std::make_unique<BattleItem>(gun, &itemId);
-		held->setSlot(_mod->getInventoryRightHand());
+		held->setSlot(selected.left ? _mod->getInventoryLeftHand() : _mod->getInventoryRightHand());
 		held->moveToOwner(&actor);
 	}
 	actor.aim(pose == Pose::Aim || (fire && phase >= 1 && phase < steps-1));
@@ -320,16 +463,75 @@ Picture Library::read(View view, int row, int frame, int phase, Selection select
 	Surface buffer(64, 64);
 	buffer.clear();
 	const bool hover = actor.getOriginalMovementType() == MT_FLY;
+	int cells[2] = {-1,-1};
 	const bool custom = selected.fps && pose != Pose::Death &&
-		FirstPerson::drawTurretFrame(_battle.get(), &actor, 0, buffer, hover ? phase : walk + 1);
-	p.files = {custom ? rules.turretAtlas().file : source(_mod, sheet, set, 0)};
-	p.source = path(p.files.front());
+		FirstPerson::drawTurretFrame(_battle.get(), &actor, 0, buffer, hover ? phase : walk + 1, cells);
+	auto changed = [&](const Key &key) -> const Pixels * {
+		if (selected.preview)
+		{
+			auto it=selected.preview->find(key);
+			if (it!=selected.preview->end()) return &it->second.pixels;
+		}
+		if (!_edits || _edits->empty()) return nullptr;
+		auto it = _edits->find(key);
+		return it == _edits->end() ? nullptr : &it->second.pixels;
+	};
+	auto file = [&](const std::string &name) {
+		if (std::find(p.files.begin(),p.files.end(),name)==p.files.end()) p.files.push_back(name);
+	};
 	p.count = 8;
 	p.steps = steps;
 	std::string missing;
-	if (!custom)
+	if (custom)
+	{
+		file(rules.turretAtlas().file);
+		// Redraw the two cells only when an override touches this pose.
+		bool repaint = false;
+		for (int i=0; i<2 && cells[i]>=0; ++i)
+		{
+			Key key = Key::atlas(cells[i]);
+			p.layers.push_back({key,i ? "Mount" : "Body",0,16,64,32,100+i});
+			if (changed(key)) repaint = true;
+		}
+		if (repaint)
+		{
+			buffer.clear();
+			for (const auto &layer : p.layers)
+			{
+				const auto *pixels = changed(layer.id);
+				for (int y=0; y<32; ++y)
+				{
+					auto *src = pixels ? pixels->data()+64*y : _atlas->getRaw(layer.id.frame*64,layer.id.row*32+y);
+					auto *dst = buffer.getRaw(0,16+y);
+					for (int x=0; x<64; ++x) if (src[x]) dst[x] = src[x];
+				}
+			}
+		}
+	}
+	else
 	{
 		UnitSprite sprite(&buffer, _mod, _battle.get(), phase % 8, false, 0, 0);
+		// Visit each part in actual draw order. A scratch surface lives until
+		// the next blit. We never write to the engine's shared sprite sets.
+		std::unique_ptr<Surface> scratch;
+		sprite.setSourceVisitor([&](const Surface *src,int index,int role,int x,int y) -> const Surface * {
+			const bool hand = role == BODYPART_ITEM_RIGHTHAND || role == BODYPART_ITEM_LEFTHAND;
+			static const char *names[] = {"Head","Torso","Right arm","Left arm","Right leg","Left leg",
+				"Legs","Falling","Right item","Left item","Floor","Inventory"};
+			std::string label = role >= BODYPART_LARGE_TURRET ? "Turret" :
+				role >= BODYPART_LARGE_PROPULSION ? "Drive " + to_string(role-BODYPART_LARGE_PROPULSION) :
+				role >= BODYPART_LARGE_TORSO ? "Hull " + to_string(role-BODYPART_LARGE_TORSO) :
+				role >= 0 ? names[role] : "Body";
+			Key key = Key::raw(hand ? "HANDOB.PCK" : sheet,index);
+			int w = src->getWidth(), h = src->getHeight();
+			p.layers.push_back({key,label,x,y,w,h,role});
+			file(source(key.sheet,hand ? _mod->getSurfaceSet("HANDOB.PCK",false) : set,index));
+			auto *pixels = changed(key);
+			if (!pixels || pixels->size()!=size_t(w)*h) return src;
+			if (!scratch || scratch->getWidth()!=w || scratch->getHeight()!=h) scratch = std::make_unique<Surface>(w,h);
+			for (int j=0; j<h; ++j) std::copy_n(pixels->data()+j*w,w,scratch->getRaw(0,j));
+			return scratch.get();
+		});
 		if (walk >= 0) sprite.setWalkOverride(walk);
 		if (pose == Pose::Death) sprite.setFallOverride(phase);
 		try
@@ -390,6 +592,9 @@ Picture Library::read(View view, int row, int frame, int phase, Selection select
 	}
 	int x = p.width/2 - dx, y = p.height/2 - dy;
 	layer(buffer, x, y);
+	for (auto &part : p.layers) { part.x += x-32; part.y += y-32; }
+	if (p.files.empty()) file(source(sheet,set,0));
+	p.source = path(p.files.front());
 	p.feetX = x;
 	// Match startCard's registration point, independent of walk phase.
 	p.feetY = y + (size == 2 ? 16 : 8);
@@ -400,12 +605,20 @@ Picture Library::read(View view, int row, int frame, int phase, Selection select
 			if (!parts || index < 0) return;
 			if (auto *s = parts->getFrame(index))
 			{
-				layer(*s, u, v, true);
-				p.files.push_back(source(_mod, name, parts, index));
+				auto key = Key::raw(name,index);
+				int w = s->getWidth(), h = s->getHeight();
+				p.layers.push_back({key,"Effect",u-w/2,v-h/2,w,h,102});
+				if (auto *data = changed(key); data && data->size()==size_t(w)*h)
+				{
+					Surface temp(w,h);
+					for (int j=0; j<h; ++j) std::copy_n(data->data()+j*w,w,temp.getRaw(0,j));
+					layer(temp,u,v,true);
+				}
+				else layer(*s, u, v, true);
+				file(source(name, parts, index));
 			}
 		};
-		if (auto *hands = _mod->getSurfaceSet("HANDOB.PCK", false))
-			p.files.push_back(source(_mod, "HANDOB.PCK", hands, gun->getHandSprite()+direction));
+
 		if (fire && phase >= 2 && phase < 8)
 		{
 			int bullet = ammo->getBulletSprite() >= 0 ? ammo->getBulletSprite() : gun->getBulletSprite();

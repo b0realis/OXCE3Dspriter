@@ -14,6 +14,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", help="optional local OXCE3D clone containing the pinned revision")
     parser.add_argument("--output", type=Path, default=ROOT / "build/engine")
+    parser.add_argument("--test-authoring", action="store_true", help="run the editor smoke test on startup, then exit")
     args = parser.parse_args()
     dest = args.output.resolve()
     if dest.exists():
@@ -34,6 +35,11 @@ def main():
     run(*git, "apply", str(ROOT / "engine.patch"))
     for source in (ROOT / "src").glob("Sprite*"):
         shutil.copy2(source, dest / "src/FirstPerson" / source.name)
+    if args.test_authoring:
+        target = dest / "src/FirstPerson"
+        shutil.copy2(ROOT / "tests/authoring.inc", target)
+        viewer = target / "SpriteViewer.cpp"
+        viewer.write_text("#define SPRITER_TEST_AUTHORING\n" + viewer.read_text())
     shutil.copytree(ROOT / "assets", dest / "bin/common/Spriter")
 
 

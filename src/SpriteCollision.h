@@ -11,6 +11,7 @@ struct Shape
 {
 	std::vector<int> loft;
 	int stand = -1, kneel = -1, lift = -1;
+	bool empty() const { return loft.empty() && stand < 0 && kneel < 0 && lift < 0; }
 	void apply(const Shape &changes);
 	bool occupied(const std::vector<unsigned short> &data, int x, int y) const;
 	int side() const { return loft.size() == 4 ? 32 : 16; }

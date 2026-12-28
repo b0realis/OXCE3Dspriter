@@ -29,17 +29,50 @@ sh packaging/package.sh macos
 
 Look in `dist/`. The package step copies the editor, runtime libraries, common assets, standard rules, guide and licence notices. Never add player profiles or original game data to a release. The workflow checks the version on each operating system and verifies the Mac app signature and both architectures.
 
-### Geometry test
+### Standalone tests
 
-Run this without the engine or game data to check mirrored template bits, four-tile part order, inherited dimensions and armour rule output.
+The first test covers template bits, four-tile part order, inherited dimensions and armour rules. The second covers effect masks, frame movement, session history and loop boundaries. Both run without the engine or game data.
 
 ```sh
 c++ -std=c++17 tests/shape.cpp src/SpriteCollision.cpp -o check-shape && ./check-shape
+c++ -std=c++17 tests/editing.cpp -o check-editing && ./check-editing
 ```
+
+### Opt-in authoring smoke test
+
+Use a fresh build directory. This variant runs [the smoke test](../tests/authoring.inc) when the editor opens, then exits. It checks indexed PNG and static GIF round trips, duplicate palette entries, alpha and animation safeguards, selection edits, grouped undo, session restore, four-tile composition and HandOb bindings.
+
+```sh
+python3 prepare.py --source /path/to/OXCE3D --output build/check-engine --test-authoring
+```
+
+Build that source tree with the same platform toolchain as above. On Linux, run the following from the repository root after configuring and building inside `build/check-engine`. Supply a disposable writable profile containing your own game files and configuration. It creates test folders under `SpriteExports`.
+
+```sh
+profile=/absolute/path/to/disposable-profile
+bin="$PWD/build/check-engine/build/bin"
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$bin/OXCE3Dspriter" \
+  -data "$bin/" -user "$profile/" -cfg "$profile/"
+```
+
+Check for `PASS Spriter authoring round trip` and exit code zero. Set `SPRITER_AUDIT=1` for the optional full-profile walk, death, four-tile and held-item scan. Read the audit counts separately. Missing mod art is reported and the scan continues. Build packages from a separate normal preparation without the test flag. No game files or mod archives belong in the repository.
+
+### Item and equipment checks
+
+The authoring smoke test exercises property edits, ammo and type validation, nested overrides, copying a loaded inventory picture to a new item, clearing and undoing, editing an individual pixel, exporting a submod and reopening the session. It uses a donor from the active profile.
+
+For the load check, enable the exported submod after the source mod in a second disposable profile. Inspect the new item in Items. Compare its property values and all 32×48 pixel indices with the exported PNG. Verify the donor keeps its old index. Repeat with **Register new strip** and inspect the eight HandOb frames. Test an item with inherited properties, one without equipment art and one that shares a frame with another item.
 
 ### Manual regression check
 
 Use a disposable game profile. Inspect an atlas row and all eight facings, then a walking and dying unit. Pause in each view and step back and forward. Preview a rifle shot and an explosion. Edit one tick, change views, return and check that neighbouring ticks are untouched. Export the frame and sheet twice. Confirm distinct filenames, palette index zero transparency, a byte-identical source backup and unchanged source files and options. Restart and confirm the original artwork loads.
 
+Play at all three speeds. Use **O** and **Tab** to compare poses. Start an empty search, press Enter, then **J** to return to the edit. Undo, redo and compare the picture between Effects and Sheets. Confirm an export with the grid and onion skin enabled contains only artwork. Export a range starting on a sparse slot and check the first cell stays transparent.
 
 For alignment, nudge a planted foot, undo and try a move that would cut off the sprite. Inspect a four-part Classic footprint, change one quadrant and export Rules. Load the override in a disposable mod and compare the selected template and dimensions. In Realistic, clear a pixel, export a mask and verify that the same pixel becomes transparent. Repeat on another facing to check isolation.
+
+Press **Shift+G** on equipment, unlink the axes and set a 4×3 mesh. Verify the four combinations of **Grid** and **Slot grid**. Slot lines should always follow the engine's inventory cell size. Pan, zoom, switch palettes and check that clicking a ruler label paints nothing. Save and reopen a session and check both settings. Compare exported pixel indices with and without guides.
+
+Open HandObs and check all eight facings of a rifle, including aiming and switching hands. Register a new strip, load the replacement in a fresh profile and confirm the item receives eight private frames. Verify an item that shared the original keeps its previous frames. Export one sparse change to a shared set and compare its untouched neighbours.
+
+Select a large unit. Change each of its four body tiles independently, undo and compare the assembled pixels. Export and reopen the body, apply one facing to Idle, undo from a changed source and verify the whole group reverts. Check turret and propulsion layers separately. [Local validation and known exceptions](authoring-roadmap.md#validation).

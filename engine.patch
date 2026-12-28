@@ -1,8 +1,109 @@
+diff --git a/src/Battlescape/UnitSprite.cpp b/src/Battlescape/UnitSprite.cpp
+index 11d945aff..cd7b36670 100644
+--- a/src/Battlescape/UnitSprite.cpp
++++ b/src/Battlescape/UnitSprite.cpp
+@@ -148,7 +148,7 @@ void UnitSprite::selectItem(Part& p, const BattleItem *item, int dir)
+ 	//enforce compatibility with basic version
+ 	if (!_itemSurface->getFrame(index + dir))
+ 	{
+-		throw Exception("Frame(s) missing in 'HANDOB.PCK' for item '" + item->getRules()->getType() + "'");
++		throw Exception("Missing frame " + std::to_string(index+dir) + " in 'HANDOB.PCK' for item '" + item->getRules()->getType() + "'");
+ 	}
+ 
+ 	int result = ModScript::scriptFunc2<ModScript::SelectItemSprite>(
+@@ -157,6 +157,7 @@ void UnitSprite::selectItem(Part& p, const BattleItem *item, int dir)
+ 		item, _save, p.bodyPart, _animationFrame, _shade
+ 	);
+ 
++	p.frame = result;
+ 	p.src = _itemSurface->getFrame(result);
+ }
+ 
+@@ -172,7 +173,7 @@ void UnitSprite::selectUnit(Part& p, int index, int dir)
+ 	//enforce compatibility with basic version
+ 	if (InvalidSpriteIndex != index && !_unitSurface->getFrame(index + dir))
+ 	{
+-		throw Exception("Frame(s) missing in '" + armor->getSpriteSheet() + "' for armor '" + armor->getType() + "'");
++		throw Exception("Missing frame " + std::to_string(index+dir) + " in '" + armor->getSpriteSheet() + "' for armor '" + armor->getType() + "'");
+ 	}
+ 
+ 	int result = ModScript::scriptFunc2<ModScript::SelectUnitSprite>(
+@@ -181,6 +182,7 @@ void UnitSprite::selectUnit(Part& p, int index, int dir)
+ 		_unit, _save, p.bodyPart, _animationFrame, _shade
+ 	);
+ 
++	p.frame = result;
+ 	p.src = _unitSurface->getFrame(result);
+ }
+ 
+@@ -201,7 +203,8 @@ void UnitSprite::blitItem(Part& item)
+ 	Surface *dest = _partCapture && _partCapture[item.bodyPart] ? _partCapture[item.bodyPart] : _dest;
+ 	dest->lock();
+ 
+-	work.executeBlit(item.src, dest,  _x + item.offX, _y + item.offY, _shade, _mask);
++	auto *src = _source ? _source(item.src, item.frame, item.bodyPart, _x + item.offX, _y + item.offY) : item.src;
++	if (src) work.executeBlit(src, dest,  _x + item.offX, _y + item.offY, _shade, _mask);
+ 
+ 	dest->unlock();
+ }
+@@ -224,7 +227,8 @@ void UnitSprite::blitBody(Part& body)
+ 	Surface *dest = _partCapture && _partCapture[body.bodyPart] ? _partCapture[body.bodyPart] : _dest;
+ 	dest->lock();
+ 
+-	work.executeBlit(body.src, dest,  _x + body.offX, _y + body.offY, _shade, _mask);
++	auto *src = _source ? _source(body.src, body.frame, body.bodyPart, _x + body.offX, _y + body.offY) : body.src;
++	if (src) work.executeBlit(src, dest,  _x + body.offX, _y + body.offY, _shade, _mask);
+ 
+ 	dest->unlock();
+ }
+diff --git a/src/Battlescape/UnitSprite.h b/src/Battlescape/UnitSprite.h
+index 82f747b32..07ecddfc2 100644
+--- a/src/Battlescape/UnitSprite.h
++++ b/src/Battlescape/UnitSprite.h
+@@ -18,6 +18,7 @@
+  * along with OpenXcom.  If not, see <http://www.gnu.org/licenses/>.
+  */
+ #include "../Engine/Surface.h"
++#include <functional>
+ #include "../Engine/Script.h"
+ 
+ namespace OpenXcom
+@@ -40,6 +41,7 @@ private:
+ 	{
+ 		const Surface *src;
+ 		int bodyPart;
++		int frame = -1;
+ 		int offX;
+ 		int offY;
+ 
+@@ -61,6 +63,9 @@ private:
+ 	int _x, _y, _shade, _burn;
+ 	int _viewRotation;
+ 	bool _cameraView = false;
++	// Spriter can replace a resolved source just for this draw, after
++	// sprite selection scripts but before shading and recolouring.
++	std::function<const Surface *(const Surface *,int,int,int,int)> _source;
+ 	Surface **_partCapture = nullptr; // OpenXcom3D: each part on a surface of its own (see setPartCapture)
+ 	int _fallOverride = -1; // OpenXcom3D: the fall's frame drawn (see setFallOverride)
+ 	bool _drawOut = false; // OpenXcom3D: a unit that is down is drawn as it stood (see setDrawOut)
+@@ -138,6 +143,7 @@ public:
+ 	}
+ 	/// OpenXcom3D: draws each body part and item on a surface of its own (indexed by its body part; null: on the
+ 	/// sprite's surface as usual), for the 3D view's voxel units (see VoxelUnits); null: all on the sprite's surface.
++	void setSourceVisitor(decltype(_source) visit) { _source = std::move(visit); }
+ 	void setPartCapture(Surface **parts) { _partCapture = parts; }
+ 	/// OpenXcom3D: draws a unit one tile big in this frame of its fall (its death frames, facing the screen), whatever it's
+ 	/// doing, the unit left as it is (-1: as it is: the 3D view's voxel units follow the fall frames, see VoxelUnits).
+@@ -157,4 +163,3 @@ public:
+ };
+ 
+ } //namespace OpenXcom
+-
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 00da0d581..db4bdefe0 100644
+index 00da0d581..eb0d10783 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -523,6 +523,11 @@ if ( OXCE_FIRSTPERSON )
+@@ -523,6 +523,22 @@ if ( OXCE_FIRSTPERSON )
      FirstPerson/FirstPersonVoxelUnits.cpp
      FirstPerson/FirstPersonVr.cpp
      FirstPerson/OptionsFirstPersonState.cpp
@@ -11,10 +112,21 @@ index 00da0d581..db4bdefe0 100644
 +    FirstPerson/SpriteCollision.cpp
 +    FirstPerson/SpriteStorage.cpp
 +    FirstPerson/SpriteStage.cpp
++    FirstPerson/SpriteImage.cpp
++    FirstPerson/SpriteSession.cpp
++    FirstPerson/SpriteClipboard.cpp
++    FirstPerson/SpriteWorkspace.cpp
++    FirstPerson/SpritePanels.cpp
++    FirstPerson/SpriteActions.cpp
++    FirstPerson/SpriteAssembly.cpp
++    FirstPerson/SpriteItems.cpp
++    FirstPerson/SpriteItemPanel.cpp
++    FirstPerson/SpriteInventory.cpp
++    FirstPerson/SpriteGrid.cpp
    )
  else ()
    set ( firstperson_src )
-@@ -691,6 +696,7 @@ if (( APPLE AND CREATE_BUNDLE ) OR CPACK_GENERATOR STREQUAL "7Z" )
+@@ -691,6 +707,7 @@ if (( APPLE AND CREATE_BUNDLE ) OR CPACK_GENERATOR STREQUAL "7Z" )
  endif ()
  
  add_executable ( openxcom  ${application_type} ${openxcom_src} ${openxcom_icon} )
@@ -22,6 +134,45 @@ index 00da0d581..db4bdefe0 100644
  
  if ( EMBED_ASSETS )
    add_dependencies(openxcom zips)
+diff --git a/src/Engine/FileMap.cpp b/src/Engine/FileMap.cpp
+index d5dfa61ff..11b632042 100644
+--- a/src/Engine/FileMap.cpp
++++ b/src/Engine/FileMap.cpp
+@@ -929,22 +929,26 @@ void scanModZipRW(SDL_RWops *rwops, const std::string& fullpath) {
+ 		mapZippedMod(mzip, fullpath, "");
+ 		return;
+ 	}
++	// Some ZIP writers omit directory records. Look for each mod's
++	// own metadata one level down, once, regardless of ZIP writer.
++	std::set<std::string> seen;
+ 	mz_uint filecount = mz_zip_reader_get_num_files(mzip);
+ 	for (mz_uint fi = 0; fi < filecount; ++fi) {
+ 		mz_zip_archive_file_stat fistat;
+-		mz_zip_reader_file_stat(mzip, fi, &fistat);
+-		if (fistat.m_is_encrypted || !fistat.m_is_supported) { continue; }
+-		if (!fistat.m_is_directory) { continue; } // skip files, we're only interested in toplevel dirs.
++		if (!mz_zip_reader_file_stat(mzip, fi, &fistat)) continue;
++		if (fistat.m_is_encrypted || !fistat.m_is_supported || fistat.m_is_directory) continue;
+ 		std::string prefix = fistat.m_filename;
+ 		if (!sanitizeZipEntryName(prefix)) {
+ 			Log(LOG_WARNING) << "Bogus dirname " << hexDumpBogusData(prefix) << " in " << fullpath << ", ignoring.";
+ 			continue;
+ 		}
+-		auto slashpos = prefix.find_first_of("/"); // miniz returns dirnames with trailing slashes
+-		if (slashpos != prefix.size() - 1) { continue; } // not top-level: skip.
+-		// FIXME: if Microsoft Windows "Send to > Compressed (zipped) folder" is used to create the ZIP archive,
+-		// this will never be called, because the top-level directory is NOT on the file list... yes, seriously, I'm not kidding!
+-		// Do we want to handle this somehow or do we just call it unsupported?
++		auto slashpos = prefix.find('/');
++		if (slashpos == std::string::npos || !slashpos || slashpos+13 != prefix.size()) continue;
++		auto name = prefix.substr(slashpos+1);
++		Unicode::lowerCase(name);
++		if (name != "metadata.yml") continue;
++		prefix.resize(slashpos+1);
++		if (prefix == "./" || prefix == "../" || !seen.insert(prefix).second) continue;
+ 		mapZippedMod(mzip, fullpath, prefix);
+ 	}
+ }
 diff --git a/src/Engine/Game.cpp b/src/Engine/Game.cpp
 index efaf257ce..7a891f6f4 100644
 --- a/src/Engine/Game.cpp
@@ -40,7 +191,7 @@ index efaf257ce..7a891f6f4 100644
  				case SDL_ACTIVEEVENT:
  					// An event other than SDL_APPMOUSEFOCUS change happened.
 diff --git a/src/Engine/Options.cpp b/src/Engine/Options.cpp
-index 522b8f718..d029c2131 100644
+index 522b8f718..67d7231d5 100644
 --- a/src/Engine/Options.cpp
 +++ b/src/Engine/Options.cpp
 @@ -789,7 +789,7 @@ static bool showHelp()
@@ -48,7 +199,7 @@ index 522b8f718..d029c2131 100644
  			if (argname == "version")
  			{
 -				std::cout << OPENXCOM_VERSION_SHORT << OPENXCOM_VERSION_GIT << std::endl;
-+				std::cout << "OXCE3Dspriter 1.0.0 (OXCE " << OPENXCOM_VERSION_SHORT << OPENXCOM_VERSION_GIT << ")" << std::endl;
++				std::cout << "OXCE3Dspriter 1.1.0 (OXCE " << OPENXCOM_VERSION_SHORT << OPENXCOM_VERSION_GIT << ")" << std::endl;
  #ifdef OX3D_REVISION
  				std::cout << "OpenXcom3D build " OX3D_REVISION << std::endl;
  #endif
@@ -118,7 +269,7 @@ index 522b8f718..d029c2131 100644
  }
  
 diff --git a/src/FirstPerson/FirstPersonSpriteHits.cpp b/src/FirstPerson/FirstPersonSpriteHits.cpp
-index 5c7cf02fc..bf6adb495 100644
+index 5c7cf02fc..a522b9cc2 100644
 --- a/src/FirstPerson/FirstPersonSpriteHits.cpp
 +++ b/src/FirstPerson/FirstPersonSpriteHits.cpp
 @@ -1056,8 +1056,9 @@ Position spriteImpact(SavedBattleGame *, const BattleUnit *unit, const Position
@@ -149,7 +300,7 @@ index 5c7cf02fc..bf6adb495 100644
   * The atlas uses battle palette indices with transparent zero, just like UnitSprite.
   */
 -bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int rotation, Surface &buffer)
-+bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int rotation, Surface &buffer, int previewPhase)
++bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int rotation, Surface &buffer, int previewPhase, int *cells)
  {
 -	const auto *art = eyeLevelArt(save, unit);
 +	const auto *art = eyeLevelArt(save, unit, previewPhase >= 0);
@@ -176,8 +327,20 @@ index 5c7cf02fc..bf6adb495 100644
  	if (!atlas || atlas->getWidth() != width * 8 || atlas->getHeight() % height != 0
  		|| body < 0 || std::max(body, mount) >= atlas->getHeight() / height) return false;
  
+@@ -1139,6 +1140,11 @@ bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int ro
+ 	const Uint8 *base = frameAt(body, mounted ? hullDir : turretDir);
+ 	const Uint8 *top = mounted ? frameAt(mount, turretDir) : nullptr;
+ 	if (!base || (mounted && !top)) return false;
++	if (cells)
++	{
++		cells[0] = body * 8 + (mounted ? hullDir : turretDir);
++		cells[1] = mounted ? mount * 8 + turretDir : -1;
++	}
+ 	// Eye-level art bypasses UnitSprite. During corrosion keep the mod's
+ 	// own strength-dependent palette on the hull and turret alike.
+ 	using AcidTag = ScriptValues<BattleUnit>::Tag;
 diff --git a/src/FirstPerson/FirstPersonSpriteHits.h b/src/FirstPerson/FirstPersonSpriteHits.h
-index d3ca12eb0..f4c9116de 100644
+index d3ca12eb0..c51be2458 100644
 --- a/src/FirstPerson/FirstPersonSpriteHits.h
 +++ b/src/FirstPerson/FirstPersonSpriteHits.h
 @@ -59,12 +59,15 @@ class BattleUnit;
@@ -193,7 +356,7 @@ index d3ca12eb0..f4c9116de 100644
  /// Compose eye-level art in a cleared sprite buffer. False keeps the normal UnitSprite path.
 -bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int rotation, Surface &buffer);
 +/// The viewer can request idle (0) or a step (1-8). Gameplay always uses the live pose (-1).
-+bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int rotation, Surface &buffer, int previewPhase = -1);
++bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int rotation, Surface &buffer, int previewPhase = -1, int *cells = nullptr);
  
  /**
   * A unit's picture as a line of fire tests it (setting "Realistic hitboxes"): a flat card in
@@ -221,6 +384,48 @@ index 505ca1730..39f94dc80 100644
  	/// Gets a particular music.
  	Music *getMusic(const std::string &name, bool error = true) const;
  	/// Gets the available music tracks.
+diff --git a/src/Mod/RuleItem.cpp b/src/Mod/RuleItem.cpp
+index 41a6ee4ec..1df72e23d 100644
+--- a/src/Mod/RuleItem.cpp
++++ b/src/Mod/RuleItem.cpp
+@@ -22,6 +22,7 @@
+ #include "Armor.h"
+ #include "Unit.h"
+ #include "RuleItem.h"
++#include "../FirstPerson/SpriteItems.h"
+ #include "RuleItemCategory.h"
+ #include "RuleInventory.h"
+ #include "RuleDamageType.h"
+@@ -228,6 +229,7 @@ RuleItem::RuleItem(const std::string &type, int listOrder) :
+  */
+ RuleItem::~RuleItem()
+ {
++	SpriteStudio::forgetItem(this);
+ }
+ 
+ /**
+@@ -317,6 +319,7 @@ void RuleItem::load(const YAML::YamlNodeReader& node, Mod *mod, const ModScript&
+ 		load(parent, mod, parsers);
+ 	}
+ 
++	SpriteStudio::captureItem(this, node);
+ 	reader.tryRead("ufopediaType", _ufopediaType);
+ 	reader.tryRead("name", _name);
+ 	reader.tryRead("nameAsAmmo", _nameAsAmmo);
+diff --git a/src/Savegame/SavedBattleGame.cpp b/src/Savegame/SavedBattleGame.cpp
+index f04b89ba3..6c2294f97 100644
+--- a/src/Savegame/SavedBattleGame.cpp
++++ b/src/Savegame/SavedBattleGame.cpp
+@@ -76,6 +76,9 @@ SavedBattleGame::SavedBattleGame(Mod *rule, Language *lang, bool isPreview) :
+ 	_turnLimit(0), _cheatTurn(20), _chronoTrigger(FORCE_LOSE), _beforeGame(true),
+ 	_togglePersonalLight(true), _toggleNightVision(false), _toggleBrightness(0)
+ {
++	// Spriter previews equipped items during battle. Turn zero is the
++	// inventory phase, where some item scripts suppress direction offsets.
++	if (isPreview) _turn = 1;
+ 	_tileSearch.resize(11*11);
+ 	for (int i = 0; i < 121; ++i)
+ 	{
 diff --git a/src/main.cpp b/src/main.cpp
 index a0e818b51..1a7d1efa4 100644
 --- a/src/main.cpp

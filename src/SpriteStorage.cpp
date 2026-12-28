@@ -3,7 +3,7 @@
 #include "../Engine/CrossPlatform.h"
 #include "../Engine/FileMap.h"
 #include "../Engine/Options.h"
-#include "../lodepng.h"
+#include <exception>
 #include <iterator>
 #include <algorithm>
 #include <cctype>
@@ -11,28 +11,15 @@
 namespace OpenXcom::SpriteStudio
 {
 using std::to_string;
-using Pixels = std::vector<Uint8>;
 
 // Keep the index even when two palette entries have identical RGB values.
 // Only index zero is transparent. The destination never comes from mod data.
 std::string savePng(const Picture &p, const Colors &colors, std::string name)
 {
 	if (p.pixels.empty()) return "Empty frame";
-	lodepng::State state;
-	state.encoder.auto_convert = 0;
-	for (auto *format : {&state.info_png.color, &state.info_raw})
-	{
-		format->colortype = LCT_PALETTE;
-		format->bitdepth = 8;
-		for (int i = 0; i < 256; ++i)
-		{
-			const auto &c = colors[i];
-			if (lodepng_palette_add(format, c.r, c.g, c.b, i ? 255 : 0)) return "Palette error";
-		}
-	}
-	Pixels png;
-	if (lodepng::encode(png, p.pixels.data(), p.width, p.height, state)) return "PNG error";
-	return saveFile(name, ".png", png);
+	if (p.width <= 0 || p.height <= 0 || size_t(p.width)*p.height != p.pixels.size()) return "Invalid frame size";
+	try { return saveFile(name,".png",encodeImage({p.width,p.height,p.pixels,colors})); }
+	catch (const std::exception &e) { return e.what(); }
 }
 
 std::string saveFile(std::string name, std::string extension, const Pixels &data)
