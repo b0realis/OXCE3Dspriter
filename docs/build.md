@@ -40,7 +40,7 @@ c++ -std=c++17 tests/editing.cpp -o check-editing && ./check-editing
 
 ### Opt-in authoring smoke test
 
-Use a fresh build directory. This variant runs [the smoke test](../tests/authoring.inc) when the editor opens, then exits. It checks indexed PNG and static GIF round trips, duplicate palette entries, alpha and animation safeguards, selection edits, grouped undo, session restore, four-tile composition and HandOb bindings.
+Use a fresh build directory. This variant runs [the smoke test](../tests/authoring.inc) when the editor opens, then exits. It checks indexed PNG and static GIF round trips, duplicate palette entries, alpha and animation safeguards, selection edits, grouped undo, session restore, four-tile composition and HandOb bindings. It also drives the overview through mouse and keyboard events, including cell edges, rotated FPS facings, scroll and zoom, private item artwork, mod offsets and a custom 7×9 cell layout.
 
 ```sh
 python3 prepare.py --source /path/to/OXCE3D --output build/check-engine --test-authoring
@@ -56,6 +56,12 @@ SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$bin/OXCE3Dspriter" \
 ```
 
 Check for `PASS Spriter authoring round trip` and exit code zero. Set `SPRITER_AUDIT=1` for the optional full-profile walk, death, four-tile and held-item scan. Read the audit counts separately. Missing mod art is reported and the scan continues. Build packages from a separate normal preparation without the test flag. No game files or mod archives belong in the repository.
+
+### Image and terrain checks
+
+Set `SPRITER_RESOURCES=1` for the opt-in test build and use a fresh, writable test profile. The test visits every catalogued single picture and opens the last frame of every terrain set. It also edits TAC00.SCR and BLANKS.PCK, checks the reserved PCK indices, exercises undo and redo, saves the changed resources in a session and writes two example mods and two reference PNGs under `SpriteExports`.
+
+For a reload check, copy the new Image and Terrain mod folders into another disposable profile with the same game and mods. Enable their metadata IDs last in that profile. Unset `SPRITER_RESOURCES` and set `SPRITER_VERIFY_RESOURCES` to the absolute path of the first profile’s `SpriteExports` folder. Launch the same test build with the second profile and check for **PASS Spriter resource reload**. The check compares the reloaded image and full terrain set against the saved pixel indices.
 
 ### Item and equipment checks
 

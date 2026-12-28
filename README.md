@@ -20,7 +20,7 @@ Unpack the complete archive. You need your own UFO or Terror From the Deep game 
 
 Spriter opens its own window. There is no game-menu entry. The editor reads the chosen campaign’s active mod list. It keeps edits in memory. **File → Save All** creates a reopenable session. **File → Save As** writes a new indexed PNG or static GIF.
 
-**[New in 1.1.0](docs/v1.1.0.md)** · Edit items and equipment art, author HandObs, assemble four-tile units and save your work as a session.
+**[New in 1.2.0](docs/v1.2.0.md)** · Click a cell on a complete spritesheet to edit it. Browse standalone images and terrain from the active game and its mods.
 
 ## A quick tour
 
@@ -39,6 +39,22 @@ Spriter opens its own window. There is no game-menu entry. The editor reads the 
 **Space** plays or pauses. **,** and **.** step through the animation. **V** switches between Pixels, Classic ISO, 3DIso and FPS. **[** and **]** orbit the 3DIso stage. Equipment pictures have their own slot and hand previews.
 
 Press **G** on any sprite canvas for the [pixel ruler](docs/guide.md#pixel-ruler). **Shift+G** opens the spacing, colour, opacity and number controls. For equipment, **Slot grid** stays on a separate switch and uses the game's 16×16 inventory cells. You can show either guide, both or neither.
+
+### Find a sprite on the whole sheet
+
+Press **F** or click **Overview** above the canvas. Hover to read the frame number and source coordinates. **Click a cell to edit it** or press **Esc** to return. The [sheet guide](docs/guide.md#sheet-overview) explains how mod images, packed sets and shared frame numbers work.
+
+![The Sentinel walk cycle in the FPS atlas, with eight columns for the eight directions](docs/overview.png)
+
+*The Sentinel’s eight directions sit side by side. The blue outline marks the frame you opened and the white outline follows the pointer.*
+
+### Paint a screen or a terrain tile
+
+In **Sheets**, click **Images** for single pictures such as inventory portraits, backgrounds and interface art. Click **Terrain** for tiles, walls, doors and scenery. Click the active filter again to see every set.
+
+![Forest terrain shown in the sheet browser with a magnified tree beside the grid](docs/terrain.png)
+
+*FOREST.PCK · Hover over a tree to inspect it at a larger size. Click to paint. **File → Mod / Apply** writes a new terrain pair with all 59 frames in their original order. See [terrain and image exports](docs/guide.md#screens-and-terrain).*
 
 ### Edit an item and its equipment picture
 
@@ -123,4 +139,4 @@ Before the first change, Spriter copies the identifiable original sprite files t
 
 Built on OpenXcom, OpenXcom Extended and [OXCE3D](https://github.com/b0realis/OXCE3D). Thank you to the mod authors and players who helped spot missing poses, mismatched weapons and awkward animation. The examples show UFO, TFTD and ROSIGMA with locally installed data. Thanks to bohemond-of-antioch for [UnitSpriteStudio](https://github.com/bohemond-of-antioch/OpenXcom-UnitSpriteStudio), a useful reference for the authoring workflow. Original games and third-party mod packages are supplied by the player.
 
-[GNU GPL version 3 or later](LICENSE) · [Release notes](docs/v1.1.0.md)
+[GNU GPL version 3 or later](LICENSE) · [Release notes](docs/v1.2.0.md)

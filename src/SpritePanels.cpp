@@ -59,6 +59,7 @@ void SpriteViewer::show(Panel menu)
 
 void SpriteViewer::panelEvent(Action *action)
 {
+	if (_menu==Panel::Overview) { overviewEvent(action); return; }
 	auto &e=*action->getDetails();
 	if (e.type!=SDL_MOUSEBUTTONDOWN && e.type!=SDL_KEYDOWN) return;
 	_message.clear();
@@ -142,6 +143,7 @@ void SpriteViewer::drawPanel()
 	_buttons.clear();
 	_menuItems.clear();
 	if (_menu==Panel::Items) { drawItems(); return; }
+	if (_menu==Panel::Overview) { drawOverview(); return; }
 	int w=std::min(552,_w-24), x=(_w-w)/2, y=std::max(4,(_h-288)/2);
 	box({0,0,_w,_h},_paper);
 	box({x-5,y-3,w+10,18},_dark);
@@ -173,7 +175,7 @@ void SpriteViewer::drawPanel()
 	bool looseView=_view==View::Loose;
 	switch (_menu)
 	{
-	case Panel::Items: break;
+	case Panel::Items: case Panel::Overview: break;
 	case Panel::Files:
 		line(25,"Artwork",_accent);
 		go(0,39,103,"Open   Ctrl O",Panel::Open);
@@ -282,6 +284,7 @@ void SpriteViewer::drawPanel()
 		line(155,"Click a value to edit. Delete clears the field. Enter accepts.",_muted);
 		if (doc.fits()) line(177,"Accept replaces the open document. Use Save All to keep a copy.",_white);
 		add(0,204,120,_replace ? "Replace document" : "Accept",[this]{acceptImage();},true);
+		add(126,204,126,_replace ? "Replace + overview" : "Accept + overview",[this]{acceptImage();openOverview();});
 		break;
 	}
 	case Panel::Save:
@@ -313,6 +316,18 @@ void SpriteViewer::drawPanel()
 			}
 			line(184,"Use Sheets to export changed cells at their original indices.",_white);
 			add(0,205,120,"Export 4 tiles",[this]{saveRig();show(Panel::Closed);});
+			break;
+		}
+		if (!looseView && (terrainSheet(_rawSheet) || singleImage(_rawSheet)))
+		{
+			bool terrain=terrainSheet(_rawSheet);
+			line(25,_rawSheet,_accent);
+			line(48,terrain ? "Export the entire PCK and TAB together, including unchanged frames." :
+				"Export this picture as an indexed PNG with a single-image rule.",_white);
+			line(67,terrain ? "The map still uses the original MCD. Indices 254 and 255 are reserved." :
+				"The replacement uses the same dimensions and resource name.",_white);
+			line(88,"A new folder in SpriteExports keeps the original files intact.",_muted);
+			add(0,116,132,terrain ? "Export PCK + TAB" : "Export image mod",[this]{modCopy();},true);
 			break;
 		}
 		line(25,"Target sprite set",_muted);

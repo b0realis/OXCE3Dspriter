@@ -100,10 +100,10 @@ index 82f747b32..07ecddfc2 100644
  } //namespace OpenXcom
 -
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 00da0d581..eb0d10783 100644
+index 00da0d581..72ef5f441 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -523,6 +523,22 @@ if ( OXCE_FIRSTPERSON )
+@@ -523,6 +523,23 @@ if ( OXCE_FIRSTPERSON )
      FirstPerson/FirstPersonVoxelUnits.cpp
      FirstPerson/FirstPersonVr.cpp
      FirstPerson/OptionsFirstPersonState.cpp
@@ -123,10 +123,11 @@ index 00da0d581..eb0d10783 100644
 +    FirstPerson/SpriteItemPanel.cpp
 +    FirstPerson/SpriteInventory.cpp
 +    FirstPerson/SpriteGrid.cpp
++    FirstPerson/SpriteOverview.cpp
    )
  else ()
    set ( firstperson_src )
-@@ -691,6 +707,7 @@ if (( APPLE AND CREATE_BUNDLE ) OR CPACK_GENERATOR STREQUAL "7Z" )
+@@ -691,6 +708,7 @@ if (( APPLE AND CREATE_BUNDLE ) OR CPACK_GENERATOR STREQUAL "7Z" )
  endif ()
  
  add_executable ( openxcom  ${application_type} ${openxcom_src} ${openxcom_icon} )
@@ -191,7 +192,7 @@ index efaf257ce..7a891f6f4 100644
  				case SDL_ACTIVEEVENT:
  					// An event other than SDL_APPMOUSEFOCUS change happened.
 diff --git a/src/Engine/Options.cpp b/src/Engine/Options.cpp
-index 522b8f718..67d7231d5 100644
+index 522b8f718..ab03719f9 100644
 --- a/src/Engine/Options.cpp
 +++ b/src/Engine/Options.cpp
 @@ -789,7 +789,7 @@ static bool showHelp()
@@ -199,7 +200,7 @@ index 522b8f718..67d7231d5 100644
  			if (argname == "version")
  			{
 -				std::cout << OPENXCOM_VERSION_SHORT << OPENXCOM_VERSION_GIT << std::endl;
-+				std::cout << "OXCE3Dspriter 1.1.0 (OXCE " << OPENXCOM_VERSION_SHORT << OPENXCOM_VERSION_GIT << ")" << std::endl;
++				std::cout << "OXCE3Dspriter 1.2.0 (OXCE " << OPENXCOM_VERSION_SHORT << OPENXCOM_VERSION_GIT << ")" << std::endl;
  #ifdef OX3D_REVISION
  				std::cout << "OpenXcom3D build " OX3D_REVISION << std::endl;
  #endif
@@ -373,14 +374,15 @@ index c23f7a360..63a64099e 100644
  	{
  		const auto it = _turretSprites.find(sheet);
 diff --git a/src/Mod/Mod.h b/src/Mod/Mod.h
-index 505ca1730..39f94dc80 100644
+index 505ca1730..00c7c0776 100644
 --- a/src/Mod/Mod.h
 +++ b/src/Mod/Mod.h
-@@ -499,6 +499,7 @@ public:
+@@ -499,6 +499,8 @@ public:
  	Surface *getSurface(const std::string &name, bool error = true);
  	/// Gets a particular surface set.
  	SurfaceSet *getSurfaceSet(const std::string &name, bool error = true);
 +	const auto &getSpriteSets() const { return _sets; }
++	const auto &getSpriteImages() const { return _surfaces; }
  	/// Gets a particular music.
  	Music *getMusic(const std::string &name, bool error = true) const;
  	/// Gets the available music tracks.

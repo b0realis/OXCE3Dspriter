@@ -5,6 +5,43 @@
 	auto require=[](bool pass,const char *label) {
 		if (!pass) throw std::runtime_error(std::string("Spriter test failed: ")+label);
 	};
+	// Run again with the two exported mods enabled in a disposable profile.
+	// Compare every reloaded pixel, including untouched neighbours.
+	if (auto *root=std::getenv("SPRITER_VERIFY_RESOURCES"))
+	{
+		for (std::string resource:{"Image/TAC00.SCR","Terrain/BLANKS.PCK"})
+		{
+			switchTo(Key::raw(resource,0));
+			auto ref=fs::u8path(root)/(terrainSheet(resource) ? "tile-check.png" : "image-check.png");
+			require(readImage(ref.u8string()).pixels==currentSheet(true).pixels,"game reload of exported resource");
+		}
+		std::fprintf(stderr,"PASS Spriter resource reload\n");
+		std::exit(0);
+	}
+	if (std::getenv("SPRITER_RESOURCES"))
+	{
+		int images=0,terrain=0,unavailable=0;
+		for (const auto &entry:_library.entries(View::Sheets))
+		{
+			if (!singleImage(entry.sheet) && !terrainSheet(entry.sheet)) continue;
+			try
+			{
+				auto id=Key::raw(entry.sheet,0);
+				auto info=_library.layout(id);
+				id.frame=info.count-1;
+				auto end=_library.original(id);
+				require(end.count==info.count && end.pixels.size()==size_t(info.width)*info.height,"sheet dimensions");
+				if (singleImage(entry.sheet)) ++images; else ++terrain;
+			}
+			catch (const std::exception &e)
+			{
+				std::fprintf(stderr,"Unavailable %s: %s\n",entry.sheet.c_str(),e.what());
+				++unavailable;
+			}
+		}
+		std::fprintf(stderr,"Checked %d single images and %d terrain sets, %d unavailable\n",images,terrain,unavailable);
+		require(images>0 && terrain>0 && !unavailable,"image and tile catalogue");
+	}
 	// Optional because real mod catalogues can contain thousands of entries.
 	// Missing art belongs in the report. It must not abort the remaining scan.
 	if (std::getenv("SPRITER_AUDIT"))
@@ -367,5 +404,140 @@
 	require(_pic.pixels[0]==_ink && _items.changes.at(draft).at("tuSnap")=="31","resume draft and equipment");
 	require(_grid.visible && !_slotGrid && !_grid.linked && !_grid.numbers &&
 		_grid.width==4 && _grid.height==3 && _grid.opacity==5,"resume independent rulers");
+	// Exercise the real event path. Pick the last pixel inside each cell,
+	// where rounding or a one-pixel grid shift would select its neighbour.
+	auto pressKey=[&](SDLKey sym){
+		SDL_Event ev{}; ev.type=SDL_KEYDOWN; ev.key.keysym.sym=sym;
+		Action a(&ev,1,1,0,0); handle(&a);
+	};
+	auto pickCell=[&](int index){
+		auto v=sheetWindow();
+		int x=v.x+(index%_sheetView.columns-_column+1)*v.w-1;
+		int y=v.y+(index/_sheetView.columns-_row+1)*v.h-1;
+		require(v.hit(x,y,_column,_row,_sheetView)==index,"cell boundary");
+		SDL_Event ev{}; ev.type=SDL_MOUSEBUTTONDOWN; ev.button.button=SDL_BUTTON_LEFT;
+		ev.button.x=x; ev.button.y=y;
+		Action a(&ev,1,1,0,0); handle(&a);
+		require(_menu==Panel::Closed,"overview click opens editor");
+	};
+	pressKey(SDLK_f);
+	require(_menu==Panel::Overview && _cell==_library.inventoryRow(draft),"overview finds private item art");
+	pickCell(_cell);
+	require(key()==Key::inventory(draft) && _pic.pixels[0]==_ink,"private artwork survives navigation");
+
+	if (!_library.entries(View::Atlas).empty())
+	{
+		command(Atlas);
+		_scene=Scene::Iso3D; _angle=3; load();
+		auto original=key();
+		pressKey(SDLK_f);
+		pressKey(SDLK_END);
+		pressKey(SDLK_ESCAPE);
+		require(key()==original && _menu==Panel::Closed,"cancel keeps atlas facing");
+		pressKey(SDLK_f);
+		pressKey(SDLK_END);
+		pressKey(SDLK_EQUALS);
+		int finalCell=_sheetView.count-1;
+		pickCell(finalCell);
+		require(key()==Key::atlas(finalCell),"last scrolled atlas cell in rotated scene");
+	}
+	command(Units); command(Classic);
+	if (!_pic.layers.empty())
+	{
+		auto pose=key();
+		pressKey(SDLK_f);
+		auto layer=_sheetView.source;
+		pickCell(_cell);
+		require(key()==layer,"open pose source");
+		pressKey(SDLK_r);
+		require(key()==pose,"return to assembled pose");
+	}
+	command(HandObs);
+	if (_pic.count==8)
+	{
+		pressKey(SDLK_f);
+		int start=_sheetView.current;
+		if (_sheetView.sliced)
+		{
+			int slot=key().frame;
+			pressKey(SDLK_s);
+			require(_sheetView.fullSet && _cell==slot,"slice to absolute HandOb frame");
+			pressKey(SDLK_s);
+			require(!_sheetView.fullSet && _cell==start && _sheetView.frame(start)==slot,"restore HandOb slices");
+		}
+		if (start+7<_sheetView.count && _sheetView.frame(start+7)==_sheetView.frame(start)+7)
+		{
+			focusCell(start+7); draw();
+			pickCell(start+7);
+			require(_view==View::Hands && _frame==7,"stay in HandOb strip");
+		}
+		else pressKey(SDLK_ESCAPE);
+	}
+	SheetLayout offsets;
+	offsets.first=98; offsets.shared=100; offsets.offset=1000; offsets.columns=3; offsets.count=5;
+	require(offsets.frame(1)==99 && offsets.frame(2)==1100,"mod index boundary");
+	SheetWindow partial{10,10,5,7,3,2};
+	require(partial.hit(20,17,0,0,offsets)==-1 && partial.hit(9,12,0,0,offsets)==-1,"padding has no frame");
+
+	newSheet(); _cols="3"; _rows="2"; _cw="7"; _ch="9"; _replace=true; acceptImage();
+	_start=1; _end=4;
+	pressKey(SDLK_f);
+	require(_sheetView.columns==3 && _sheetView.rows()==2 && _sheetView.width==7 && _sheetView.height==9,"nonstandard slicing");
+	pressKey(SDLK_g);
+	pressKey(SDLK_i);
+	require(_grid.visible && !_slotGrid && !_linesOn && _labels,"overview guides are independent");
+	pickCell(4);
+	require(_frame==4 && _start==1 && _end==4 && _pic.pixels==Pixels(63),"blank cell and loop markers");
+	pressKey(SDLK_f);
+	pressKey(SDLK_HOME);
+	pressKey(SDLK_RIGHT);
+	pressKey(SDLK_RETURN);
+	require(_menu==Panel::Closed && _frame==1,"keyboard navigation");
+	command(Sheets);
+	command(ImagesOnly);
+	require(row()>=0 && singleImage(key().sheet),"image filter");
+	command(TerrainOnly);
+	require(row()>=0 && terrainSheet(key().sheet),"terrain filter");
+	for (std::string resource:{"Image/TAC00.SCR","Terrain/BLANKS.PCK"})
+	{
+		bool terrain=terrainSheet(resource);
+		auto id=Key::raw(resource,0);
+		switchTo(id);
+		require(!_pic.pixels.empty() && _pic.count>0,"classic surface or terrain");
+		pressKey(SDLK_f);
+		pickCell(_cell);
+		require(key()==id && remember(),"open and back up a game resource");
+		_pic.pixels.front()=_pic.pixels.front()==41 ? 42 : 41;
+		_pic.pixels.back()=93;
+		storeEdit();
+		if (terrain)
+		{
+			_pic.pixels.back()=255;
+			storeEdit();
+			bool blocked=false;
+			try {exportTerrain(_library,resource,_edits);}
+			catch (const std::exception &e) {blocked=std::string(e.what()).find("254")!=std::string::npos;}
+			require(blocked,"reserved PCK colours");
+			_pic.pixels.back()=93;
+			storeEdit();
+		}
+		show(Panel::Mod);
+		modCopy();
+		require(_menu==Panel::Closed && _message.find(terrain ? ".PCK" : ".rul")!=std::string::npos,"resource export");
+		std::fprintf(stderr,"Resource %s\n",_message.c_str());
+		if (std::getenv("SPRITER_RESOURCES"))
+		{
+			auto copy=currentSheet(true);
+			writeNew(exports()/(terrain ? "tile-check.png" : "image-check.png"),encodeImage(copy));
+		}
+		command(Undo);
+		require(_pic.pixels==_original.pixels,"resource undo");
+		command(Undo,-1);
+		require(_pic.pixels.back()==93,"resource redo");
+	}
+	auto restored=freshFolder("CheckResources");
+	saveSession(restored,{_edits,{},_tints,_library.document(),_paletteIndex,true,
+		_sheet,_firstCell,{},_selection.model,_items.changes,_grid,_slotGrid},_library,_palettes,gameColors());
+	require(readSession(restored/"session.spriter",_library,_palettes).edits==_edits,"restore image and terrain edits");
 	std::fprintf(stderr,"PASS Spriter authoring round trip\n");
 }

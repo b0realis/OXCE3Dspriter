@@ -340,6 +340,15 @@ void SpriteViewer::modCopy()
 {
 	const auto &sheet=_view==View::Loose ? _sheet : _rawSheet;
 	if (sheet=="FPS") throw Error("Use Apply, then FPS art > Sheet for the atlas");
+	if (terrainSheet(sheet))
+	{
+		if (_view!=View::Sheets || row()<0 || sheet!=key().sheet)
+			throw Error("Apply the artwork in memory first, then export from Terrain in Sheets");
+		auto where=exportTerrain(_library,sheet,_edits);
+		show(Panel::Closed);
+		_message="SpriteExports/"+where;
+		return;
+	}
 	auto doc=currentSheet(true);
 	int count=_view==View::Loose ? doc.count() : last()-_start+1;
 	int start=number(_view==View::Loose ? _firstCell : _rawFirst);

@@ -756,7 +756,7 @@ void SpriteViewer::draw()
 			"   Indexed, zero transparent\n\n"
 			"File   Open / New / Save As / Save All     Edit   Selection / Clipboard\n"
 			"K   Items    HandObs   Held items    2x2   1 to 4 edit hull tiles    R returns\n"
-			"L   Layers     R   Return to pose     M   Sequence     S   Box select\n"
+			"F   Sheet overview     L   Layers     R   Return to pose     M   Sequence     S   Box select\n"
 			"Up/down   Select     Left/right   Turn or step     Space   Play\n"
 			"Click   Paint     Right   Pick     Shift+click   Replace index\n"
 			"Shift+arrows   Move pixels     Wheel   Zoom     Middle   Pan\n"
@@ -773,7 +773,13 @@ void SpriteViewer::draw()
 			" armours    " + to_string(_tints.size()) + " palettes", _white, true);
 		return;
 	}
-	button(2, 19, _rail - 3, Search, _filter.empty() && !_find ? "Search /" : _filter + (_find ? "_" : ""), _find);
+	bool categories=_view==View::Sheets && !_find;
+	button(2,19,_rail-3-(categories ? 78 : 0),Search,_filter.empty() && !_find ? "Search /" : _filter+(_find ? "_" : ""),_find);
+	if (categories)
+	{
+		button(_rail-77,19,36,ImagesOnly,"Images",_filter.find("IMAGE/")==0);
+		button(_rail-40,19,39,TerrainOnly,"Terrain",_filter.find("TERRAIN/")==0);
+	}
 	const auto &entries = _library.entries(_view);
 	for (int i = 0; i < listLines() && i + _first < (int)_matches.size(); ++i)
 	{
@@ -820,6 +826,7 @@ void SpriteViewer::draw()
 	}
 	const Rect &v = _canvas;
 	int end = v.x+v.w;
+	if (row()>=0) { end-=63; button(end,18,62,BrowseSheet,"Overview   F"); }
 	if (!_edits.empty()) { end-=57; button(end,18,56,BrowseEdits,"Edits "+to_string(_edits.size())+" >"); }
 	if (actorView(_view)) { end-=47; button(end,18,46,LayerMenu,"Layers"); }
 	if (row() >= 0) text(v.x,19,end-v.x-2,std::string(_peek ? "ORIGINAL   " : _edits.count(key()) ? (actorView(_view) ? "* FLAT   " : "*   ") : "") + entries[row()].name,_accent);
@@ -906,6 +913,15 @@ void SpriteViewer::command(Tool tool, int delta)
 	}
 	switch (tool)
 	{
+	case BrowseSheet: openOverview(); break;
+	case ImagesOnly: case TerrainOnly:
+	{
+		const char *prefix=tool==ImagesOnly ? "IMAGE/" : "TERRAIN/";
+		_filter=_filter.find(prefix)==0 ? "" : prefix;
+		_scene=Scene::Pixels;
+		filter();
+		break;
+	}
 	case FileMenu: show(Panel::Files); break;
 	case EditMenu: show(Panel::Tools); break;
 	case LayerMenu: show(Panel::Layers); break;
@@ -1222,6 +1238,7 @@ void SpriteViewer::dispatch(Action *action)
 				else command(Close);
 				break;
 			case SDLK_1: case SDLK_2: case SDLK_3: case SDLK_4: quadrant(key.sym-SDLK_1); break;
+			case SDLK_f: command(BrowseSheet); break;
 			case SDLK_k: openItems(); break;
 			case SDLK_l: show(Panel::Layers); break;
 			case SDLK_r: returnToPose(); break;

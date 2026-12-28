@@ -46,6 +46,42 @@ The Mac app is ad-hoc signed. If macOS asks for confirmation, review the downloa
 4. Switch between **Units** and **Frames** to inspect the same model. **Guns** uses the last unit. Choose a weapon there, then return to Units to see the equipped pose. Press **U** on Units to clear the weapon. Some designs have a built-in weapon or no hand animation.
 5. In **Effects**, **Frames** or **Sheets**, use **Left/Right** for single frames and **Page Up/Down** for ten. Set **B** at the beginning and **N** at the inclusive end of a custom sequence. Play or export that range. Selecting a different row resets the range. **Home/End** select the first or last list entry.
 
+## Sheet overview
+
+Open **Overview** above the canvas or press **F**. For a new or imported image, **Accept + overview** opens the grid immediately after you choose the cell size. The header shows how many cells fit across and down. An image with 16 columns of 32-pixel cells is 512 pixels wide.
+
+![X-Piratez MUT_4.png sliced into a 16 by 9 grid of 32 by 40 pixel frames](overview-slices.png)
+
+*In this X-Piratez sheet, row 5, column 10 starts at x 288, y 160. Click the outlined cell to edit frame 73. Blank cells still count.*
+
+- **Hover** over a cell to read its frame number, row and column. The first row and column are 1. Pixel coordinates start at 0 in the top left. Frame IDs and FPS atlas IDs also start at 0. Where space permits, a magnified view appears beside the grid.
+- **Click** a cell or use the **arrow keys** and **Enter**. A white border follows the selection. The accent border marks your starting frame. A small square in the upper right marks an edited frame. **F**, **Esc** or right-click cancels navigation.
+- **Fit** or **0** shrinks the sheet to the available space. Very large sheets still scroll so every cell stays clickable. Use **1** for native size, **+** and **−** for zoom, or hold **Ctrl/Cmd** while scrolling. Scroll vertically with the wheel and horizontally with **Shift** and the wheel. Click a scrollbar to jump. **Page Up/Down** move by a screen and **Home/End** jump to the first or last cell.
+- **Grid** (**G**) toggles the slice lines. **IDs** (**I**) adds frame numbers where they fit. These overlays leave the pixel ruler, inventory slot guide and exported artwork unchanged.
+
+### Which sheet opens?
+
+- **FPS art** opens the complete eight-direction atlas. An imported PNG or GIF keeps your chosen slice dimensions. Mod images with subdivision rules use their declared layout. **All frames** and **Slices** (**S**) switch between the loaded set and the source grid for the starting frame. The grid shows active mod overrides and your current frame edits. To inspect an unmodified file, open the original image as a document.
+- **Frame grid** means the game has a numbered set without a source image layout, as with packed PCK data. Spriter groups frames in rows of eight. A dash means there is no frame at that number. Those gaps stay in place and cannot be edited. A transparent frame with a checkerboard is editable.
+- **Units** opens the body source. **Guns** uses the held weapon when visible. To inspect a specific part, isolate it in **Layers** first. After clicking a source frame, press **R** to return to the assembled pose. Overview shows source cells, so edits made only on a flattened pose stay with that pose.
+- **HandObs** and **Effects** keep the active strip or clip when the chosen frame belongs to it. Clicking outside it opens the underlying set in **Sheets**. The **equipment gallery** keeps one cell per item, including drafts and private copies of shared images. Open BIGOBS.PCK in **Sheets** to see the underlying numbered set.
+
+## Screens and terrain
+
+Choose **Sheets → Images** or **Sheets → Terrain**. Click the active filter again to clear it. Press **/** to narrow the list by name. Press **Enter** before using the editing shortcuts. **Info** shows the resolved source where available. Use **P** and **Shift+P** to choose the appropriate palette for the screen or terrain. The same indices can have very different colours in the Geoscape and Battlescape.
+
+- **Images** lists individual pictures known to the engine, including mod-defined single images, inventory portraits, interface panels and backgrounds. Open a picture, paint it and choose **File → Mod / Apply → Export image mod**. The resulting submod contains an indexed PNG and a single-image rule with the original resource ID and dimensions. Engine-generated variants may be regenerated at runtime.
+- **Terrain** lists the active profile’s TERRAIN PCK files with matching TAB tables. Open **Overview** to inspect the 32×40 tiles. Select a frame, edit it and choose **File → Mod / Apply → Export PCK + TAB**. This always includes every frame in the set, even if you marked a shorter playback range. It preserves the indices used by the original MCD. Tile behaviour, destruction links, animation order and collision shapes remain in the game data.
+- **Terrain colour limits.** PCK reserves indices 254 and 255 for compression. If you paint with either, export stops and names the frame to correct. Choose a nearby palette colour or save the artwork as a PNG instead.
+
+![All 59 frames of FOREST.PCK, with a larger preview of frame 16](terrain.png)
+
+*This is a packed frame grid. The last row contains only three frames. The unused area cannot select a tile.*
+
+Each export goes to a new folder under **SpriteExports**. To test it, copy that folder into a disposable profile’s **mods** directory and enable it after the source mod. A terrain export includes unchanged artwork from your own data. Keep that in mind before sharing files. For an editable work in progress, use **File → Save All**.
+
+The catalogue follows the active profile. It covers game sprite sets, standalone indexed pictures and paired terrain tiles. Fonts, videos, runtime drawing instructions and MCD gameplay data have separate formats. Open loose artwork through **File → Open** as an indexed PNG or static GIF. Arbitrary binary files outside the profile have no automatic size or format detection.
+
 ## Open or create artwork
 
 **File → Open** (**Ctrl/Cmd+O**) starts in `SpriteExports`. Browse with **Up**, the wheel and the file list, or enter a path. Choose an indexed PNG or single-image GIF. Click **Open**, check the cell dimensions and choose **Accept**. One loose document can stay open alongside the profile. **File → Document** returns to it. Save All before replacing or reloading it. **Reload** reads the disk copy again and asks before discarding the document edits.
@@ -57,7 +93,7 @@ The Mac app is ad-hoc signed. If macOS asks for confirmation, review the downloa
 | Indexed PNG | Retains indices, including colours with identical RGB values. Output is 8-bit indexed. Animated PNGs are refused. |
 | Static GIF | One full-size indexed image per file. Save As writes a single sheet. Animated GIFs are refused. |
 | RGB or RGBA PNG | Enable **Convert RGB** to map opaque colours to the nearest nonzero game index. Fully transparent pixels become zero. Partial alpha is refused. |
-| PCK/TAB, DAT and mod ZIPs | Browse resources loaded by the active game. Use PNG replacements for edited art. Keep the original file pair or archive intact. |
+| PCK/TAB, DAT and mod ZIPs | Browse the active profile in Sheets. Export a PNG replacement for a sprite set or a complete PCK/TAB pair for terrain. Keep the original files intact. |
 | Spriter session | Open `session.spriter` in its original folder with the same profile to restore your work. |
 
 Loose images are limited to 64 MiB input, 32 million pixels and 32,768 whole cells. Spriter swaps a nonzero transparent index with zero for the game preview. With **View embedded**, Save As restores the original numbering and transparency, including a source with no transparency. Extra PNG alpha entries survive PNG Save As. GIF cannot store those entries. In OXCE, index zero alone is transparent.

@@ -287,9 +287,71 @@ void writeMetadata(const fs::path &dir)
 	writeText(dir/"metadata.yml","name: "+id+"\nid: "+id+"\nversion: '1.0'\nmaster: '"+master+"'\n");
 }
 
+// Terrain is addressed by MCD frame number and loaded as one PCK/TAB
+// pair. Never renumber it, even when only one tile in a loop was edited.
+std::string exportTerrain(Library &lib,const std::string &sheet,const Edits &edits)
+{
+	if (!terrainSheet(sheet) || lib.sheetRow(sheet)<0) throw Error("Select a terrain set");
+	auto file=sheet.substr(8);
+	if (file.find_first_of("/\\:")!=std::string::npos || file.size()<5 || file.substr(file.size()-4)!=".PCK")
+		throw Error("Invalid terrain filename");
+	Pixels pck,tab;
+	int count=lib.layout(Key::raw(sheet,0)).count;
+	for (int i=0;i<count;++i)
+	{
+		auto id=Key::raw(sheet,i);
+		auto edit=edits.find(id);
+		auto original=lib.original(id);
+		const auto &pixels=edit==edits.end() ? original.pixels : edit->second.pixels;
+		if (pixels.size()!=32*40) throw Error("Invalid tile at frame "+to_string(i));
+		// OXCE accepts little-endian 32-bit offsets, including sets over 64 KiB.
+		for (int shift=0;shift<32;shift+=8) tab.push_back(Uint8(pck.size()>>shift));
+		size_t pos=0;
+		while (pos<pixels.size() && !pixels[pos]) ++pos;
+		pck.push_back(Uint8(pos/32));
+		pos-=pos%32;
+		while (pos<pixels.size())
+		{
+			if (pixels[pos]>=254) throw Error("PCK reserves colours 254 and 255. Repaint frame "+to_string(i));
+			if (pixels[pos]) { pck.push_back(pixels[pos++]); continue; }
+			size_t start=pos;
+			while (pos<pixels.size() && !pixels[pos] && pos-start<255) ++pos;
+			if (pos==pixels.size()) break;
+			pck.push_back(254);
+			pck.push_back(Uint8(pos-start));
+		}
+		pck.push_back(255);
+	}
+	auto dir=freshFolder("Terrain");
+	fs::create_directory(dir/"TERRAIN");
+	writeNew(dir/"TERRAIN"/fs::u8path(file),pck);
+	writeNew(dir/"TERRAIN"/fs::u8path(file.substr(0,file.size()-4)+".TAB"),tab);
+	writeMetadata(dir);
+	return dir.filename().u8string()+"/TERRAIN/"+file+" + TAB";
+}
+
 std::string exportRules(Library &lib, const std::string &sheet, int first,
 	const Document &img, const std::vector<int> &cells)
 {
+	if (singleImage(sheet))
+	{
+		auto name=sheet.substr(6);
+		if (lib.sheetRow(sheet)<0 || first!=0 || !img.fits() || img.count()!=1 ||
+			std::any_of(name.begin(),name.end(),[](unsigned char c){ return c<32; }))
+			throw Error("Choose one image at frame zero");
+		auto original=lib.layout(Key::raw(sheet,0));
+		if (img.w!=original.width || img.h!=original.height) throw Error("Single image size mismatch");
+		auto dir=freshFolder("Image");
+		auto art=dir.filename().u8string()+".png";
+		std::ostringstream rules;
+		rules << "extraSprites:\n  - type: " << std::quoted(name) << "\n    singleImage: true\n"
+			<< "    width: " << img.w << "\n    height: " << img.h << "\n    files:\n      0: SpriterArt/" << art << '\n';
+		fs::create_directory(dir/"SpriterArt");
+		writeNew(dir/"SpriterArt"/art,encodeImage(img));
+		writeText(dir/"Sprites.rul",rules.str());
+		writeMetadata(dir);
+		return dir.filename().u8string()+"/Sprites.rul";
+	}
 	if (!img.fits() || sheet.empty() || first<0 || first>10000000 ||
 		sheet.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-.")!=std::string::npos)
 		throw Error("Check target sheet and starting frame");

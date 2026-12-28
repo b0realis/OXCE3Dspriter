@@ -94,6 +94,31 @@ struct Selection
 	const Edits *preview=nullptr;
 };
 
+// Keep otherwise colliding surface, set and terrain names distinct in
+// selections, history and sessions. Only catalogued terrain files can open.
+inline bool singleImage(const std::string &key) { return key.compare(0,6,"Image/")==0; }
+inline bool terrainSheet(const std::string &key) { return key.compare(0,8,"Terrain/")==0; }
+
+// PCK/DAT sets have frame numbers but no original column count. A mod
+// image can instead supply its own subdivision and a private index offset.
+struct SheetLayout
+{
+	Key source;
+	std::string title;
+	const SurfaceSet *set=nullptr;
+	const Surface *image=nullptr;
+	int width=0, height=0, columns=0, count=0, current=0;
+	int first=0, shared=0, offset=0;
+	bool sliced=false, fullSet=false;
+
+	int frame(int cell) const
+	{
+		int local=first+cell;
+		return local<shared ? local : local+offset;
+	}
+	int rows() const { return (count-1)/columns+1; }
+};
+
 class Library
 {
 	Mod *_mod;
@@ -104,7 +129,12 @@ class Library
 	const Edits *_edits = nullptr;
 	std::map<std::string, std::vector<std::string>> _folders;
 	const Surface *_atlas;
-	std::string source(const std::string &sheet, const SurfaceSet *set, int frame);
+	std::unique_ptr<SurfaceSet> _terrain;
+	std::string _terrainName;
+	SurfaceSet *frames(const std::string &sheet);
+	Surface *image(const std::string &sheet);
+	std::string imageSource(const std::string &name) const;
+	std::string source(const std::string &sheet, const SurfaceSet *set, int frame, SheetLayout *layout=nullptr);
 	void effects();
 public:
 	Library(Mod *mod, Language *lang);
@@ -112,6 +142,7 @@ public:
 	const std::vector<Entry> &entries(View view) const;
 	Picture read(View view, int row, int frame, int phase, Selection selection = {});
 	Picture atlas() const;
+	SheetLayout layout(const Key &key, bool fullSet=false);
 	void observe(const Edits &edits) { _edits = &edits; }
 	const Document &document() const { return _document; }
 	void open(Document doc);

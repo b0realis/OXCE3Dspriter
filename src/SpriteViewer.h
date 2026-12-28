@@ -10,14 +10,14 @@
 
 namespace OpenXcom::SpriteStudio
 {
-enum class Panel { Closed, Files, Open, Layout, Save, Mod, Tools, Layers, Batch, Palette, Items };
+enum class Panel { Closed, Files, Open, Layout, Save, Mod, Tools, Layers, Batch, Palette, Items, Overview };
 enum class Op { Cut, Copy, Paste, Clear, Fill, Mirror, Flip, Move };
 enum class Batch { Shift, Clone, Mirror, Swap, Remap, Ramp };
 enum Tool { Atlas, Units, Frames, Effects, Sheets, Guns, Info, Export, Sheet, Backup, Close, Prev, Next, CyclePose, Play,
 	PixelMode, Classic, Iso3D, FPS, Rotate, StepBack, StepNext, PaletteNext, Red, Green, Blue, Erase, Undo, Reset, Smaller, Fit, Bigger, Search, Grid,
 	Art, Ground, ClassicBox, RealBox, Stand, Kneel, Lift, Part, Loft, Rules, Mask, Onion, Speed, BrowseEdits, FileMenu, EditMenu, LayerMenu, Choose, ActionButton, HandObs, Large, NewHand, NewFour, Side, HandPose, Tiles, Q0, Q1, Q2, Q3, Join, ItemMenu, CopyIcon, PasteIcon, ClearIcon, WriteItems, SlotGrid,
 	GridOptions, GridInk, GridLight, GridDark, GridAccent, GridFaint, GridBold,
-	GridNarrow, GridWide, GridShort, GridTall, GridLink, GridNumbers, Grid1, Grid4, Grid8, Grid16 };
+	GridNarrow, GridWide, GridShort, GridTall, GridLink, GridNumbers, Grid1, Grid4, Grid8, Grid16, BrowseSheet, ImagesOnly, TerrainOnly };
 
 class SpriteViewer final : public State
 {
@@ -150,6 +150,22 @@ class SpriteViewer final : public State
 	Colors gameColors() const;
 	void show(Panel menu);
 	void drawPanel();
+	SheetLayout _sheetView;
+	int _cell=0, _column=0, _row=0, _scale=1000;
+	bool _linesOn=true, _labels=false;
+	struct SheetWindow
+	{
+		int x, y, w, h, across, down;
+		int hit(int x, int y, int left, int top, const SheetLayout &sheet) const;
+	};
+	SheetWindow sheetWindow() const;
+	void openOverview(bool fullSet=false);
+	int sheetFit() const;
+	void overviewKey(SDLKey sym);
+	void focusCell(int index);
+	void enterCell();
+	void drawOverview();
+	void overviewEvent(Action *action);
 	void panelEvent(Action *action);
 	void chooseFolder(fs::path path);
 	bool hasWork() const;

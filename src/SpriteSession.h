@@ -35,6 +35,7 @@ void backupLoose(const fs::path &file);
 void saveSession(const fs::path &folder, const Session &session, Library &library,
 	const std::vector<std::string> &palettes, const Colors &colors);
 Session readSession(const fs::path &file, Library &library, const std::vector<std::string> &palettes);
+std::string exportTerrain(Library &library, const std::string &sheet, const Edits &edits);
 std::string exportRules(Library &library, const std::string &sheet, int first,
 	const Document &image, const std::vector<int> &cells = {});
 

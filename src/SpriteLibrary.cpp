@@ -4,6 +4,7 @@
 #include "../Mod/RuleDamageType.h"
 #include "../Savegame/BattleItem.h"
 #include <cmath>
+#include <climits>
 #include "FirstPersonSpriteHits.h"
 #include "../Battlescape/UnitSprite.h"
 #include "../Engine/FileMap.h"
@@ -43,10 +44,68 @@ std::string path(const std::string &name)
 }
 }
 
+// Single images and frame sets occupy different namespaces in OXCE.
+// Resolve the final replacement without loading the rest of the catalogue.
+Surface *Library::image(const std::string &sheet)
+{
+	auto name=sheet.substr(6);
+	auto it=_mod->getExtraSprites().find(name);
+	if (it!=_mod->getExtraSprites().end())
+		for (auto *pack:it->second)
+			if (pack->getSingleImage() && pack->getSprites()->empty())
+				throw std::runtime_error("Missing image file for "+name);
+	auto *s=_mod->getSurface(name,false);
+	if (!s || !s->getSurface() || s->getSurface()->format->BitsPerPixel!=8 ||
+		s->getWidth()<1 || s->getHeight()<1 || 1LL*s->getWidth()*s->getHeight()>32000000)
+		throw std::runtime_error("No editable indexed image for "+name);
+	return s;
+}
+
+std::string Library::imageSource(const std::string &name) const
+{
+	auto it=_mod->getExtraSprites().find(name);
+	if (it!=_mod->getExtraSprites().end())
+		for (auto p=it->second.rbegin();p!=it->second.rend();++p)
+			if ((*p)->getSingleImage() && !(*p)->getSprites()->empty())
+				return (*p)->getSprites()->begin()->second;
+	// TFTD stores several inventory and tactical screens as BDY, while the
+	// engine exposes them under the corresponding SPK, PCK or SCR names.
+	auto bdy="UFOGRAPH/"+name.substr(0,name.find_last_of('.'))+".BDY";
+	if (FileMap::fileExists("UFOGRAPH/"+name) && name.size()>=4 && name.substr(name.size()-4)==".SPK")
+		return "UFOGRAPH/"+name;
+	if (FileMap::fileExists(bdy)) return bdy;
+	for (auto folder:{"UFOGRAPH/","GEOGRAPH/","GEODATA/"})
+		if (FileMap::fileExists(folder+name)) return folder+name;
+	return {}; // Engine-generated variant. Backups save its decoded pixels.
+}
+
+SurfaceSet *Library::frames(const std::string &sheet)
+{
+	if (!terrainSheet(sheet)) return _mod->getSurfaceSet(sheet,false);
+	if (_terrainName==sheet) return _terrain.get();
+
+	// Terrain is loaded only during battle generation in the game. Use
+	// the same decoder and keep just the current tileset in memory.
+	if (sheetRow(sheet)<0) throw std::runtime_error("Unknown terrain sheet");
+	auto tab=sheet.substr(0,sheet.size()-4)+".TAB";
+	auto stream=FileMap::getIStream(tab);
+	stream->seekg(0,std::ios::end);
+	auto size=stream->tellg();
+	if (size<2 || size>65536 || size%2) throw std::runtime_error("Invalid terrain TAB size");
+	auto tiles=std::make_unique<SurfaceSet>(32,40);
+	// A lone 16-bit offset is one frame. The engine's 16/32-bit detection
+	// reads four bytes, so use its single-frame path for this short table.
+	tiles->loadPck(sheet,size==2 ? "" : tab);
+	_terrainName=sheet;
+	_terrain=std::move(tiles);
+	return _terrain.get();
+}
+
 // Follow ExtraSprites' load order, including sheets split into a grid and
 // individual files in a directory. A later pack can replace just one frame.
-std::string Library::source(const std::string &sheet, const SurfaceSet *set, int frame)
+std::string Library::source(const std::string &sheet, const SurfaceSet *set, int frame, SheetLayout *layout)
 {
+	if (terrainSheet(sheet)) return sheet;
 	std::string file = "UNITS/" + sheet;
 	auto it = _mod->getExtraSprites().find(sheet);
 	if (it != _mod->getExtraSprites().end())
@@ -75,13 +134,33 @@ std::string Library::source(const std::string &sheet, const SurfaceSet *set, int
 						std::copy_if(files.begin(), files.end(), std::back_inserter(images), ExtraSprites::isImageFile);
 						std::sort(images.begin(), images.end(), Unicode::naturalCompare);
 					}
-					if (index - start < (int)images.size()) file = name + images[index - start];
+					if (index - start < (int)images.size())
+					{
+						file = name + images[index - start];
+						if (layout) layout->sliced=false;
+					}
 				}
 				else
 				{
-					int count = pack->getSubX() && pack->getSubY() ?
-						(pack->getWidth() / pack->getSubX()) * (pack->getHeight() / pack->getSubY()) : 1;
-					if (index - start < count) file = name;
+					bool split = pack->getSubX()>0 && pack->getSubY()>0;
+					int cols = split ? pack->getWidth()/pack->getSubX() : 1;
+					int rows = split ? pack->getHeight()/pack->getSubY() : 1;
+					long long count=1LL*cols*rows;
+					if (index-start >= count || count>INT_MAX) continue;
+					file = name;
+					if (!layout) continue;
+					layout->sliced=split && count>1;
+					if (layout->sliced && !layout->fullSet)
+					{
+						layout->columns=cols;
+						layout->count=int(count);
+						layout->width=pack->getSubX();
+						layout->height=pack->getSubY();
+						layout->first=start;
+						layout->shared=set->getMaxSharedFrames();
+						layout->offset=pack->getModOwner()->offset;
+						layout->current=index-start;
+					}
 				}
 			}
 		}
@@ -90,6 +169,75 @@ std::string Library::source(const std::string &sheet, const SurfaceSet *set, int
 		for (const char *dir : {"UFOGRAPH/", "GEOGRAPH/", "TERRAIN/"})
 			if (FileMap::fileExists(dir + sheet)) return dir + sheet;
 	return file;
+}
+
+SheetLayout Library::layout(const Key &key, bool fullSet)
+{
+	SheetLayout grid;
+	grid.source=key;
+	grid.columns=8;
+	if (key.view==View::Loose)
+	{
+		grid.title=_loose.at(0).name;
+		grid.columns=_document.columns();
+		grid.count=_document.count();
+		grid.width=_document.cellW;
+		grid.height=_document.cellH;
+		grid.current=key.frame;
+	}
+	else if (key.view==View::Atlas)
+	{
+		grid.title="FPS art";
+		grid.image=_atlas;
+		grid.count=int(_rows.size())*8;
+		grid.width=64;
+		grid.height=32;
+		grid.current=key.row*8+key.frame;
+	}
+	else if (key.view==View::Inventory)
+	{
+		// Different items can share a BIGOBS index. Keep private artwork
+		// addressable by item, including drafts with no assigned frame yet.
+		grid.title="Equipment";
+		grid.set=_mod->getSurfaceSet("BIGOBS.PCK",false);
+		grid.width=32;
+		grid.height=48;
+		grid.count=int(_inventory.size());
+		grid.current=inventoryRow(key.sheet);
+	}
+	else
+	{
+		if (singleImage(key.sheet))
+		{
+			grid.title=key.sheet;
+			grid.image=image(key.sheet);
+			grid.columns=grid.count=1;
+			grid.width=grid.image->getWidth();
+			grid.height=grid.image->getHeight();
+			return grid;
+		}
+		auto *set=frames(key.sheet);
+		if (!set || !set->getTotalFrames()) throw std::runtime_error("No frames in "+key.sheet);
+		grid.set=set;
+		grid.title=key.sheet;
+		grid.fullSet=fullSet;
+		auto file=source(key.sheet,set,key.frame,&grid);
+		if (grid.sliced && !fullSet)
+			grid.title=std::filesystem::u8path(file).filename().u8string();
+		else
+		{
+			// A later single-frame override takes precedence over an earlier sheet.
+			grid.first=grid.offset=0;
+			grid.current=key.frame;
+			grid.count=int(set->getTotalFrames());
+			grid.columns=std::min(8,grid.count);
+			grid.width=set->getWidth();
+			grid.height=set->getHeight();
+		}
+	}
+	if (grid.current<0 || grid.current>=grid.count || grid.width<1 || grid.height<1)
+		throw std::runtime_error("No sheet for the selected frame");
+	return grid;
 }
 
 namespace
@@ -220,8 +368,15 @@ void Library::effects()
 	// Lazy packs may have no SurfaceSet until first requested.
 	std::set<std::string> names;
 	for (const auto &[id, set] : _mod->getSpriteSets()) if (set && set->getTotalFrames()) names.insert(id);
+	for (const auto &[id,s] : _mod->getSpriteImages()) if (s) names.insert("Image/"+id);
 	for (const auto &[name, packs] : _mod->getExtraSprites())
-		for (auto *pack : packs) if (!pack->getSingleImage()) names.insert(name);
+		for (auto *pack : packs) names.insert(pack->getSingleImage() ? "Image/"+name : name);
+	for (auto file : FileMap::filterFiles(FileMap::getVFolderContents("TERRAIN"),"PCK"))
+	{
+		for (char &c:file) c=searchChar(c);
+		if (FileMap::fileExists("TERRAIN/"+file.substr(0,file.size()-4)+".TAB"))
+			names.insert("Terrain/"+file);
+	}
 	for (const auto &name : names) _sheets.push_back({name, name, nullptr, nullptr, name});
 
 	auto clip = [&](std::string title, const std::string &sheet, int start, int count) {
@@ -406,7 +561,17 @@ Picture Library::read(View view, int row, int frame, int phase, Selection select
 	const Entry &entry = view == View::Guns ? _units.at(selected.model) : entries(view)[row];
 	const Armor *armor = entry.armor;
 	const auto &sheet = entry.sheet;
-	auto *set = _mod->getSurfaceSet(sheet, false);
+	if (view==View::Sheets && singleImage(sheet))
+	{
+		auto *s=image(sheet);
+		auto picture=copy(*s,0,0,s->getWidth(),s->getHeight(),1);
+		auto file=imageSource(sheet.substr(6));
+		if (!file.empty()) picture.files.push_back(file);
+		picture.source=file.empty() ? sheet : path(file);
+		picture.details=sheet+"   Single image";
+		return picture;
+	}
+	auto *set = frames(sheet);
 	Picture p;
 	p.source = sheet;
 	if (!set || !set->getTotalFrames())
